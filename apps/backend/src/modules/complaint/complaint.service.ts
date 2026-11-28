@@ -66,7 +66,7 @@ export class ComplaintService {
     };
   }
 
-  async createComplaint(dto: { title: string; description: string; priority?: string; category?: string; flatId?: string }, executorId: string) {
+  async createComplaint(dto: { title: string; description: string; priority?: string; category?: string; flatId?: string; aboutType?: string; aboutName?: string }, executorId: string) {
     const activeTenantId = this.activeTenantId;
     const ticketId = require('crypto').randomUUID();
 
@@ -95,6 +95,9 @@ export class ComplaintService {
       description: dto.description.trim(),
       priority: (dto.priority as any) || 'MEDIUM',
       status: 'OPEN',
+      // Office and security can say what the complaint is about (a flat, a person, or a common area).
+      aboutType: !isResident && ['FLAT', 'PERSON', 'COMMON_AREA'].includes(String(dto.aboutType)) ? dto.aboutType : null,
+      aboutName: !isResident && dto.aboutName ? String(dto.aboutName).trim().slice(0, 150) : null,
       escalationLevel: 0,
     }).returning();
 
@@ -163,6 +166,8 @@ export class ComplaintService {
         staffRole: staff.role,
         title: complaints.title,
         description: complaints.description,
+        aboutType: complaints.aboutType,
+        aboutName: complaints.aboutName,
         status: complaints.status,
         priority: complaints.priority,
         resolutionComment: complaints.resolutionComment,

@@ -814,6 +814,73 @@ export const DRIZZLE_PROVIDER = 'DRIZZLE_PROVIDER';
         } else if (adminPassword) {
           console.warn('PLATFORM_ADMIN_PASSWORD is shorter than 10 characters; ignored.');
         }
+        // Security guards on shared gate devices.
+        for (const [col, type] of [
+          ['user_id', 'uuid REFERENCES users(id) ON DELETE SET NULL'],
+          ['shift_start', 'varchar(5)'],
+          ['shift_end', 'varchar(5)'],
+          ['shift_days', 'varchar(40)'],
+          ['pin_hash', 'text'],
+          ['pin_failed', 'integer NOT NULL DEFAULT 0'],
+          ['pin_locked_until', 'timestamptz'],
+        ]) {
+          await runSafe(() => client.unsafe(`ALTER TABLE staff ADD COLUMN IF NOT EXISTS ${col} ${type};`), `staff ${col}`);
+        }
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS gate_devices (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            name varchar(100) NOT NULL,
+            token_hash varchar(64),
+            pairing_code_hash varchar(64),
+            pairing_expires_at timestamptz,
+            paired_at timestamptz,
+            created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            last_seen_at timestamptz,
+            revoked_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );`, 'gate_devices table');
+        await runSafe(() => client`CREATE UNIQUE INDEX IF NOT EXISTS uq_gate_devices_token ON gate_devices (token_hash) WHERE token_hash IS NOT NULL;`, 'gate devices token');
+        await runSafe(() => client`ALTER TABLE complaints ADD COLUMN IF NOT EXISTS about_type varchar(20);`, 'complaints about_type');
+        await runSafe(() => client`ALTER TABLE complaints ADD COLUMN IF NOT EXISTS about_name varchar(150);`, 'complaints about_name');
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS security_alerts (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            kind varchar(20) NOT NULL,
+            severity varchar(20) NOT NULL DEFAULT 'MEDIUM',
+            title varchar(200) NOT NULL,
+            details text,
+            flat_id uuid REFERENCES flats(id) ON DELETE SET NULL,
+            location varchar(150),
+            people_involved varchar(300),
+            notify_residents boolean NOT NULL DEFAULT false,
+            status varchar(20) NOT NULL DEFAULT 'OPEN',
+            raised_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            acknowledged_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            acknowledged_at timestamptz,
+            resolved_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            resolved_at timestamptz,
+            resolution_note text,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );`, 'security_alerts table');
+        await runSafe(() => client`CREATE INDEX IF NOT EXISTS idx_security_alerts_society ON security_alerts (society_id, status);`, 'security alerts index');
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS gate_notices (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            kind varchar(30) NOT NULL,
+            title varchar(200) NOT NULL,
+            details text,
+            location varchar(150),
+            starts_at timestamptz NOT NULL,
+            ends_at timestamptz,
+            sudden boolean NOT NULL DEFAULT false,
+            created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            cancelled_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );`, 'gate_notices table');
+        await runSafe(() => client`CREATE INDEX IF NOT EXISTS idx_gate_notices_society ON gate_notices (society_id, starts_at);`, 'gate notices index');
         await runSafe(() => client`CREATE UNIQUE INDEX IF NOT EXISTS uq_ledgers_system_key ON ledgers (society_id, system_key) WHERE system_key IS NOT NULL;`, 'ledgers system_key unique');
 
         return drizzle(client, { schema });

@@ -814,6 +814,64 @@ export const userInvites = pgTable('user_invites', {
   uqUserInviteCode: uniqueIndex('uq_user_invites_code').on(table.codeHash),
 }));
 
+// Phones/tablets at the gate, paired once by the office; guards then sign in on them with their PIN.
+export const gateDevices = pgTable('gate_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  societyId: uuid('society_id').references(() => societies.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar('name', { length: 100 }).notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }), // sha256 of the device token, set when paired
+  pairingCodeHash: varchar('pairing_code_hash', { length: 64 }),
+  pairingExpiresAt: timestamp('pairing_expires_at', { withTimezone: true }),
+  pairedAt: timestamp('paired_at', { withTimezone: true }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Raised by security (or the office): ALERT (something needs attention), DISPUTE (between people), SOS (emergency).
+export const securityAlerts = pgTable('security_alerts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  societyId: uuid('society_id').references(() => societies.id, { onDelete: 'cascade' }).notNull(),
+  kind: varchar('kind', { length: 20 }).notNull(), // ALERT, DISPUTE, SOS
+  severity: varchar('severity', { length: 20 }).default('MEDIUM').notNull(), // LOW, MEDIUM, HIGH, CRITICAL
+  title: varchar('title', { length: 200 }).notNull(),
+  details: text('details'),
+  flatId: uuid('flat_id').references(() => flats.id, { onDelete: 'set null' }),
+  location: varchar('location', { length: 150 }),
+  peopleInvolved: varchar('people_involved', { length: 300 }),
+  notifyResidents: boolean('notify_residents').default(false).notNull(),
+  status: varchar('status', { length: 20 }).default('OPEN').notNull(), // OPEN, ACKNOWLEDGED, RESOLVED
+  raisedBy: uuid('raised_by').references(() => users.id, { onDelete: 'set null' }),
+  acknowledgedBy: uuid('acknowledged_by').references(() => users.id, { onDelete: 'set null' }),
+  acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+  resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  resolutionNote: text('resolution_note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  idxSecurityAlertsSociety: index('idx_security_alerts_society').on(table.societyId, table.status),
+}));
+
+// Planned or sudden visits and drives announced from the gate or office: government inspections, hospital or
+// medical camps, blood donation drives…
+export const gateNotices = pgTable('gate_notices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  societyId: uuid('society_id').references(() => societies.id, { onDelete: 'cascade' }).notNull(),
+  kind: varchar('kind', { length: 30 }).notNull(), // GOVT_VISIT, HOSPITAL_DRIVE, MEDICAL_CAMP, BLOOD_DRIVE, OTHER
+  title: varchar('title', { length: 200 }).notNull(),
+  details: text('details'),
+  location: varchar('location', { length: 150 }),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }),
+  sudden: boolean('sudden').default(false).notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  idxGateNoticesSociety: index('idx_gate_notices_society').on(table.societyId, table.startsAt),
+}));
+
 // Facility & service charges: the society's catalogue (hall booking, flat transfer fee, lift use for shifting, ...)
 export const serviceCharges = pgTable('service_charges', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -1000,6 +1058,15 @@ export const staff = pgTable('staff', {
   role: varchar('role', { length: 100 }).notNull(), // e.g. SECURITY, CLEANER, ELECTRICIAN, PLUMBER
   salary: numeric('salary', { precision: 10, scale: 2 }).default('0.00'),
   isAvailable: boolean('is_available').default(true).notNull(),
+  // Security guards: the account the gate app signs them in as, their duty time (IST, may cross midnight; days as
+  // MON,TUE,... or empty for every day) and a hashed 4-digit PIN for shared gate devices.
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  shiftStart: varchar('shift_start', { length: 5 }),
+  shiftEnd: varchar('shift_end', { length: 5 }),
+  shiftDays: varchar('shift_days', { length: 40 }),
+  pinHash: text('pin_hash'),
+  pinFailed: integer('pin_failed').default(0).notNull(),
+  pinLockedUntil: timestamp('pin_locked_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
@@ -1069,6 +1136,10 @@ export const complaints = pgTable('complaints', {
   rating: integer('rating'),
   escalationLevel: integer('escalation_level').default(0).notNull(),
   escalatedAt: timestamp('escalated_at', { withTimezone: true }),
+  // What the complaint is about, for ones raised by security or the office: FLAT, PERSON or COMMON_AREA (garden,
+  // parking, lift…), with the person's or area's name.
+  aboutType: varchar('about_type', { length: 20 }),
+  aboutName: varchar('about_name', { length: 150 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

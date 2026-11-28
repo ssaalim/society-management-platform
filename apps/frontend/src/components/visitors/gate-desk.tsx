@@ -12,6 +12,9 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { PageHeader } from '@/components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { VehicleLookup } from './vehicle-lookup';
+import { GuardsAdmin } from './guards-admin';
+import { useAuth } from '@/app/providers/auth-context';
 import { METHOD_LABEL, Notice, VISITOR_TYPES, Visit, VisitStatus, ago, errText, fmtDateTime, fmtTime, helpLabel, todayIST } from './visitor-utils';
 
 interface GateData {
@@ -29,6 +32,9 @@ const REFRESH_MS = 20_000;
 
 export function GateDesk() {
   const [tab, setTab] = useState('desk');
+  const { activeSociety } = useAuth();
+  // The office manages guards and gate devices; guards themselves do not.
+  const canManageGuards = ['SUPER_ADMIN', 'SOCIETY_ADMIN', 'PRESIDENT', 'VICE_PRESIDENT', 'SECRETARY', 'JOINT_SECRETARY', 'ESTATE_MANAGER'].includes(activeSociety?.role || '');
   return (
     <div className="space-y-4">
       <PageHeader icon={DoorOpen} title="Visitors" description="Gate desk: log visitors, check guest passes and daily help, and keep the entry/exit log." />
@@ -37,10 +43,14 @@ export function GateDesk() {
           <TabsTrigger value="desk">Gate desk</TabsTrigger>
           <TabsTrigger value="log">Log & reports</TabsTrigger>
           <TabsTrigger value="help">Daily help</TabsTrigger>
+          <TabsTrigger value="vehicles">Vehicle search</TabsTrigger>
+          {canManageGuards && <TabsTrigger value="guards">Guards & devices</TabsTrigger>}
         </TabsList>
         <TabsContent value="desk">{tab === 'desk' && <Desk />}</TabsContent>
         <TabsContent value="log">{tab === 'log' && <VisitorLog />}</TabsContent>
         <TabsContent value="help">{tab === 'help' && <HelpAdmin />}</TabsContent>
+        <TabsContent value="vehicles">{tab === 'vehicles' && <VehicleLookup />}</TabsContent>
+        {canManageGuards && <TabsContent value="guards">{tab === 'guards' && <GuardsAdmin />}</TabsContent>}
       </Tabs>
     </div>
   );

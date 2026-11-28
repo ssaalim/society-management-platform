@@ -6,6 +6,7 @@ import { Ionicons, IconName } from '@/components/ui';
 import { C, F } from '@/lib/theme';
 import { useAuth } from '@/lib/auth';
 import { isGuardOnly } from '@/lib/roles';
+import { IS_SECURITY_APP } from '@/lib/variant';
 
 const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
   { name: 'index', title: 'Home', icon: 'home-outline', active: 'home' },
@@ -19,7 +20,8 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { society } = useAuth();
   // Security guards get the gate desk, not the resident tabs.
-  if (isGuardOnly(society?.role)) return <Redirect href="/gate" />;
+  // Security guards (and everyone using the Housive Security app) get the gate desk, not the resident tabs.
+  if (IS_SECURITY_APP || isGuardOnly(society?.role)) return <Redirect href="/gate" />;
   return (
     <Tabs
       screenOptions={{
@@ -27,6 +29,8 @@ export default function TabLayout() {
         tabBarActiveTintColor: C.orangeDeep,
         tabBarInactiveTintColor: '#555B66',
         tabBarLabelStyle: { fontFamily: F.regular, fontSize: 12, lineHeight: 16 },
+        // Room for the highlighted pill behind the active icon; the default slot is icon-sized and clips it on Android.
+        tabBarIconStyle: { width: 56, height: 30 },
         tabBarStyle: {
           height: 74 + insets.bottom,
           paddingTop: 6,
@@ -43,7 +47,7 @@ export default function TabLayout() {
             title: t.title,
             tabBarIcon: ({ focused, color }) =>
               focused ? (
-                <View style={{ backgroundColor: '#FDEBD8', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 2 }}>
+                <View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: '#FDEBD8', alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={t.active} size={22} color={color as string} />
                 </View>
               ) : (

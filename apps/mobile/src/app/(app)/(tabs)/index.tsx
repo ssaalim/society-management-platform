@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Body, Header, IconBubble, IconName, Ionicons, SearchBox, T } from '@/components/ui';
 import { cleanName, useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/use-api';
-import { C, TILE_BG, rupees, shortDate } from '@/lib/theme';
+import { C, TILE_BG, rupees, shortDate, timeOf } from '@/lib/theme';
 
 const TILES: { label: string; icon: IconName; color: string; href: Href; keywords: string }[] = [
   { label: 'My Society', icon: 'business', color: '#E6A23C', href: '/society', keywords: 'society wing flats residents directory' },
@@ -29,6 +29,7 @@ export default function Home() {
   const flats = useApi<{ flats: { id: string; label: string }[] }>('/visitors/mine');
   const bills = useApi<Bill[]>('/maintenance?mine=true');
   const notes = useApi<{ list: { id: string; status: string }[] }>('/notifications/my-notifications');
+  const notices = useApi<{ id: string; kindLabel: string; title: string; startsAt: string; endsAt: string | null; location: string | null; sudden: boolean }[]>('/security/notices');
 
   const flat = flats.data?.flats?.[0]?.label;
   const flatTitle = flat ? flat.replace(/^(.*)-([^-]+)$/, '$2, $1') : '';
@@ -61,6 +62,7 @@ export default function Home() {
         onRefresh={() => {
           bills.reload();
           notes.reload();
+          notices.reload();
         }}
       >
         <Pressable onPress={() => router.push(due > 0 ? '/maintenance' : '/events')}>
@@ -77,6 +79,23 @@ export default function Home() {
             <Ionicons name={due > 0 ? 'wallet-outline' : 'sparkles-outline'} size={56} color="rgba(255,255,255,0.25)" />
           </LinearGradient>
         </Pressable>
+
+        {(notices.data || []).slice(0, 2).map((n) => (
+          <View key={n.id} style={st.notice}>
+            <Ionicons name="megaphone-outline" size={22} color="#7C3AED" />
+            <View style={{ flex: 1 }}>
+              <T style={{ color: '#7C3AED', fontSize: 12 }}>
+                {n.sudden ? 'Happening now · ' : ''}
+                {n.kindLabel}
+              </T>
+              <T weight="medium">{n.title}</T>
+              <T style={{ color: C.sub, fontSize: 12 }}>
+                {shortDate(n.startsAt)} {timeOf(n.startsAt)}
+                {n.location ? ` · ${n.location}` : ''}
+              </T>
+            </View>
+          </View>
+        ))}
 
         <View style={st.grid}>
           {tiles.map((t, i) => (
@@ -98,5 +117,6 @@ const st = StyleSheet.create({
   dot: { position: 'absolute', top: 8, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: C.orange },
   banner: { borderRadius: 16, padding: 18, minHeight: 120, flexDirection: 'row', alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  notice: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: '#F5F0FF', borderColor: '#E2D6FB', borderWidth: 1, borderRadius: 14, padding: 12 },
   tile: { width: '47%', flexGrow: 1, height: 132, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 10 },
 });

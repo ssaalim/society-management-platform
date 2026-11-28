@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { Avatar, Badge, Body, Button, Card, Empty, Header, Ionicons, SectionTitle, T } from '@/components/ui';
+import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import { Href, router, useFocusEffect } from 'expo-router';
+import { Avatar, Badge, Body, Button, Card, Empty, Header, IconName, Ionicons, SectionTitle, T } from '@/components/ui';
 import { Visit, notify } from '@/components/visitors';
 import { api, errMsg } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { isGuardOnly } from '@/lib/roles';
+import { canUseGate, isGuardOnly } from '@/lib/roles';
+import { IS_SECURITY_APP } from '@/lib/variant';
 import { useApi } from '@/lib/use-api';
 import { C, timeOf } from '@/lib/theme';
 
@@ -16,21 +17,39 @@ interface GateView {
   inside: Visit[];
 }
 
+const ACTIONS: { label: string; icon: IconName; color: string; href: Href }[] = [
+  { label: 'Enter code', icon: 'keypad-outline', color: '#2F5BD3', href: '/gate/code' },
+  { label: 'Walk-in', icon: 'person-add-outline', color: '#2F5BD3', href: '/gate/walk-in' },
+  { label: 'Vehicle search', icon: 'car-outline', color: '#2F5BD3', href: '/gate/vehicle' },
+  { label: 'Complaint', icon: 'chatbox-ellipses-outline', color: C.orangeDeep, href: '/gate/complaint' },
+  { label: 'Alert', icon: 'warning-outline', color: '#D97706', href: { pathname: '/gate/alert', params: { kind: 'ALERT' } } },
+  { label: 'Dispute', icon: 'people-outline', color: '#D97706', href: { pathname: '/gate/alert', params: { kind: 'DISPUTE' } } },
+  { label: 'Visit / drive notice', icon: 'megaphone-outline', color: '#7C3AED', href: '/gate/notice' },
+  { label: 'Open alerts', icon: 'list-outline', color: '#475569', href: '/gate/alerts' },
+];
+
 /** Refresh while the guard has this screen open. 20 s keeps database calls low (one small query per refresh). */
 const REFRESH_MS = 20_000;
 
 /** The gate desk: who is waiting for a resident, who may come in, and who is inside. */
 export default function GateDesk() {
-  const { society } = useAuth();
+  const { society, signOut } = useAuth();
   const { data, error, loading, reload } = useApi<GateView>('/visitors/gate');
   const [busy, setBusy] = useState<string | null>(null);
-  const guard = isGuardOnly(society?.role);
+  const guard = IS_SECURITY_APP || isGuardOnly(society?.role);
+  const { width } = useWindowDimensions();
+  const wide = width >= 760;
+  const alerts = useApi<{ id: string; status: string }[]>(canUseGate(society?.role) ? '/security/alerts' : null);
+  const openAlerts = (alerts.data || []).filter((a) => a.status === 'OPEN').length;
 
   useFocusEffect(
     useCallback(() => {
-      const t = setInterval(reload, REFRESH_MS);
+      const t = setInterval(() => {
+        reload();
+        alerts.reload();
+      }, REFRESH_MS);
       return () => clearInterval(t);
-    }, [reload]),
+    }, [reload, alerts.reload]),
   );
 
   const act = async (v: Visit, path: string, body?: unknown) => {
@@ -45,6 +64,21 @@ export default function GateDesk() {
     }
   };
 
+  if (!canUseGate(society?.role)) {
+    return (
+      <View style={{ flex: 1 }}>
+        <Header title="Housive Security" back={false} />
+        <Body>
+          <Card style={{ gap: 10 }}>
+            <T weight="medium">This app is for the society's security staff.</T>
+            <T style={{ color: C.sub }}>Residents should use the Housive app instead.</T>
+            <Button label="Sign out" variant="outline" onPress={() => signOut()} />
+          </Card>
+        </Body>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <Header
@@ -58,12 +92,42 @@ export default function GateDesk() {
           ) : undefined
         }
       />
-      <Body loading={loading && !data} error={error} onRefresh={reload}>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Button label="Enter code" icon="keypad-outline" style={{ flex: 1 }} onPress={() => router.push('/gate/code')} />
-          <Button label="Walk-in" icon="person-add-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/gate/walk-in')} />
+      <Body loading={loading && !data} error={error} onRefresh={() => (reload(), alerts.reload())} style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 16 } : undefined}>
+        <View style={{ gap: 12, width: wide ? 340 : '100%' }}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/gate/alert', params: { kind: 'SOS' } })}
+            style={({ pressed }) => [{ backgroundColor: C.red, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { opacity: 0.85 }]}
+            accessibilityLabel="SOS emergency"
+          >
+            <Ionicons name="alert-circle" size={34} color="#fff" />
+            <View style={{ flex: 1 }}>
+              <T weight="semibold" style={{ color: '#fff', fontSize: 20 }}>
+                SOS
+              </T>
+              <T style={{ color: '#FFE4E4', fontSize: 13 }}>Emergency: tell the office, committee and security now</T>
+            </View>
+          </Pressable>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {ACTIONS.map((a) => (
+              <Pressable
+                key={a.label}
+                onPress={() => router.push(a.href)}
+                style={({ pressed }) => [
+                  { width: '47%', flexGrow: 1, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingVertical: 14, alignItems: 'center', gap: 6, backgroundColor: '#fff' },
+                  pressed && { opacity: 0.8 },
+                ]}
+                accessibilityLabel={a.label}
+              >
+                <Ionicons name={a.icon} size={28} color={a.color} />
+                <T weight="medium" style={{ fontSize: 14, textAlign: 'center' }}>
+                  {a.label}
+                </T>
+                {a.label === 'Open alerts' && openAlerts > 0 && <Badge label={`${openAlerts} open`} tone="red" style={{ alignSelf: 'center' }} />}
+              </Pressable>
+            ))}
+          </View>
         </View>
-
+        <View style={{ gap: 12, flex: wide ? 1 : undefined, width: wide ? undefined : '100%' }}>
         <SectionTitle>Waiting for residents ({data?.waiting.length ?? 0})</SectionTitle>
         {data && !data.waiting.length && <T style={{ color: C.sub }}>No one is waiting.</T>}
         {data?.waiting.map((v) => (
@@ -91,6 +155,7 @@ export default function GateDesk() {
             <Button label="Mark exit" small variant="outline" icon="exit-outline" busy={busy === v.id} onPress={() => act(v, 'exit')} style={{ marginTop: 8 }} />
           </Row>
         ))}
+        </View>
       </Body>
     </View>
   );
