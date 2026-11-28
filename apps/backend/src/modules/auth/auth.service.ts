@@ -68,15 +68,18 @@ export class AuthService {
   }
 
   /** A signed-in society session for this user: token plus memberships (used by login and invite activation). */
-  async sessionFor(userRecord: typeof users.$inferSelect) {
+  async sessionFor(userRecord: typeof users.$inferSelect, opts: { expiresInSeconds?: number } = {}) {
     const profile = await this.userService.getUserMemberships(userRecord.id);
 
-    const token = this.generateToken({
-      id: userRecord.id,
-      email: userRecord.email,
-      name: userRecord.name || userRecord.email.split('@')[0],
-      scope: 'society',
-    });
+    const token = this.generateToken(
+      {
+        id: userRecord.id,
+        email: userRecord.email,
+        name: userRecord.name || userRecord.email.split('@')[0],
+        scope: 'society',
+      },
+      opts.expiresInSeconds,
+    );
 
     return {
       token,
@@ -113,7 +116,7 @@ export class AuthService {
   /**
    * Signs a JWT payload using server's JWT_SECRET.
    */
-  private generateToken(payload: { id: string; email: string; name: string; scope: 'society' | 'platform' }) {
+  private generateToken(payload: { id: string; email: string; name: string; scope: 'society' | 'platform' }, expiresInSeconds?: number) {
     return this.jwtService.sign(
       {
         sub: payload.id,
@@ -124,7 +127,7 @@ export class AuthService {
       },
       {
         secret: jwtSecret(this.configService),
-        expiresIn: payload.scope === 'platform' ? '12h' : '30d',
+        expiresIn: expiresInSeconds ?? (payload.scope === 'platform' ? '12h' : '30d'),
       },
     );
   }

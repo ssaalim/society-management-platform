@@ -34,6 +34,9 @@ import { MeetingModule } from './modules/meeting/meeting.module';
 import { VisitorModule } from './modules/visitor/visitor.module';
 import { FundModule } from './modules/fund/fund.module';
 import { DirectoryModule } from './modules/directory/directory.module';
+import { VehicleLookupModule } from './modules/vehicle-lookup/vehicle-lookup.module';
+import { GuardModule } from './modules/guard/guard.module';
+import { SecurityDeskModule } from './modules/security-desk/security-desk.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { CustomReportModule } from './modules/custom-report/custom-report.module';
 import { SearchModule } from './modules/search/search.module';
@@ -91,6 +94,9 @@ import { StorageModule } from './core/storage/storage.module';
     VisitorModule,
     FundModule,
     DirectoryModule,
+    VehicleLookupModule,
+    GuardModule,
+    SecurityDeskModule,
     ChatModule,
     AssetModule,
     ReportModule,

@@ -7,6 +7,8 @@ import { Button, ErrorBox, Field, Input, Ionicons, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { errMsg } from '@/lib/api';
 import { C } from '@/lib/theme';
+import { IS_SECURITY_APP } from '@/lib/variant';
+import { SecuritySignIn } from '@/components/security-sign-in';
 
 /** Building mark, in the spirit of the mockup's logo. */
 function Logo() {
@@ -30,6 +32,10 @@ function Logo() {
 }
 
 export default function Login() {
+  return IS_SECURITY_APP ? <SecuritySignIn /> : <ResidentLogin />;
+}
+
+function ResidentLogin() {
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');

@@ -34,7 +34,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "security": "APP_VARIANT=security expo start",
+    "security:web": "APP_VARIANT=security expo start --web",
+    "security:export-web": "APP_VARIANT=security expo export -p web --output-dir dist-security"
   },
   "private": true
 }

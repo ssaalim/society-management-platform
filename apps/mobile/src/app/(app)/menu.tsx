@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { Avatar, Body, Card, Header, IconBubble, IconName, T } from '@/components/ui';
 import { cleanName, useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
+import { IS_SECURITY_APP } from '@/lib/variant';
 
 /** The hamburger menu: who I am, my society (switch if several), and sign out. */
 export default function Menu() {
@@ -51,6 +52,8 @@ export default function Menu() {
           </T>
         )}
         {items
+          // The security app only needs notifications and sign out.
+          .filter((i) => !IS_SECURITY_APP || i.href === '/notifications')
           .filter((i) => i.href || i.soon || (i.onPress && process.env.EXPO_PUBLIC_WEB_URL))
           .map((i) => (
             <Card
@@ -65,9 +68,11 @@ export default function Menu() {
           ))}
         <Card onPress={() => signOut()} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderColor: '#F8C9CB' }}>
           <IconBubble name="log-out-outline" color={C.red} bg={C.redSoft} size={40} />
-          <T style={{ color: C.red }}>Sign out</T>
+          <T style={{ color: C.red }}>{IS_SECURITY_APP ? 'Sign out (end of shift)' : 'Sign out'}</T>
         </Card>
-        <T style={{ color: C.faint, fontSize: 12, textAlign: 'center' }}>Housive {Constants.expoConfig?.version}</T>
+        <T style={{ color: C.faint, fontSize: 12, textAlign: 'center' }}>
+          {IS_SECURITY_APP ? 'Housive Security' : 'Housive'} {Constants.expoConfig?.version}
+        </T>
       </Body>
     </View>
   );
