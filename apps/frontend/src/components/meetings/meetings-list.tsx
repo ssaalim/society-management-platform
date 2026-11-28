@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, ClipboardList, Loader2, MapPin, Plus, Vote } from 'lucide-react';
+import { CalendarClock, ClipboardList, Loader2, MapPin, Plus, Presentation, Vote } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -66,7 +66,7 @@ export function MeetingsList({ slug, canManage }: { slug: string; canManage: boo
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={Presentation}
         title="Meetings"
         description="General body and committee meetings: notices, replies, votes and minutes."
         actions={

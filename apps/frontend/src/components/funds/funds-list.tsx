@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, PiggyBank, Plus } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ export function FundsList({ slug, canManage }: { slug: string; canManage: boolea
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={PiggyBank}
         title="Fund collection"
         description="Money raised for a purpose (generator, solar, painting), billed separately from maintenance."
         actions={

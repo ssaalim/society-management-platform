@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ImagePlus, Loader2, MessageSquarePlus, MicOff, Reply, Send, ShieldCheck, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Loader2, MessageSquarePlus, MessagesSquare, MicOff, Reply, Send, ShieldCheck, Trash2, Users, X } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
 import { apiClient } from '@/lib/api/client';
 import { uploadFileToR2 } from '@/lib/utils/upload';
 import { Badge } from '@/components/ui/badge';
@@ -176,116 +177,119 @@ export function ChatView() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-7.5rem)] min-h-[420px] overflow-hidden rounded-md border bg-card">
-      {/* Conversations */}
-      <aside className={`${showList ? 'flex' : 'hidden'} w-full flex-col border-r md:flex md:w-72`} aria-label="Conversations">
-        <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
-          <h1 className="text-base font-medium">Chat</h1>
-          {me?.isCommittee && (
-            <Button size="sm" variant="ghost" onClick={() => setNewChat(true)} aria-label="New private chat">
-              <MessageSquarePlus />
-            </Button>
-          )}
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          {!channels ? (
-            <Loader2 className="m-4 h-4 w-4 animate-spin text-muted-foreground" />
-          ) : (
-            channels.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => open(c.id)}
-                aria-current={c.id === activeId ? 'true' : undefined}
-                className={`flex w-full items-start gap-2.5 border-b px-3 py-2.5 text-left hover:bg-muted/50 ${c.id === activeId ? 'bg-muted' : ''}`}
-              >
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
-                  {c.type === 'SOCIETY' ? <Users className="h-4 w-4" /> : c.type === 'COMMITTEE' ? <ShieldCheck className="h-4 w-4" /> : c.title.replace(/\(.*\)/, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">{c.title}</span>
-                    {c.unread > 0 && <Badge variant="default" className="rounded-full px-1.5">{c.unread > 99 ? '99+' : c.unread}</Badge>}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">{preview(c)}</span>
-                </span>
-              </button>
-            ))
-          )}
-        </div>
-        {!me?.isCommittee && me && <p className="border-t px-3 py-2 text-xs text-muted-foreground">Private chats can be started by committee members.</p>}
-      </aside>
-
-      {/* Conversation */}
-      <section className={`${showList ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col md:flex`} aria-label={active?.title || 'Conversation'}>
-        {error && (
-          <div role="alert" className="border-b bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-            <button type="button" className="ml-2 underline" onClick={() => setError(null)}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        {!active ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Choose a conversation.</div>
-        ) : (
-          <>
-            <header className="flex items-center gap-2 border-b px-3 py-2.5">
-              <Button size="icon-sm" variant="ghost" className="md:hidden" onClick={() => setShowList(true)} aria-label="Back to conversations">
-                <ArrowLeft />
+    <div className="space-y-3.5">
+      <PageHeader icon={MessagesSquare} title="Chat" description="Society and committee group chats, and private messages with the committee." />
+      <div className="flex h-[calc(100dvh-12.5rem)] min-h-[420px] overflow-hidden rounded-md border bg-card">
+        {/* Conversations */}
+        <aside className={`${showList ? 'flex' : 'hidden'} w-full flex-col border-r md:flex md:w-72`} aria-label="Conversations">
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
+            <h2 className="text-base font-medium">Conversations</h2>
+            {me?.isCommittee && (
+              <Button size="sm" variant="ghost" onClick={() => setNewChat(true)} aria-label="New private chat">
+                <MessageSquarePlus />
               </Button>
-              <div className="min-w-0">
-                <div className="truncate font-medium">{active.title}</div>
-                <div className="text-xs text-muted-foreground">
-                  {active.type === 'SOCIETY' ? 'Everyone in the society' : active.type === 'COMMITTEE' ? 'Managing committee only' : 'Private chat'}
-                  {thread?.canModerate && ' · you can moderate'}
-                </div>
-              </div>
-            </header>
-            {!thread ? (
-              <div className="flex flex-1 items-center justify-center">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              </div>
-            ) : (
-              <Conversation
-                key={thread.channelId}
-                thread={thread}
-                me={me!}
-                onLoadOlder={loadOlder}
-                onError={setError}
-                onMute={setMuting}
-                onRemoved={(id, byModerator) =>
-                  setThread((t) => (t ? { ...t, messages: t.messages.map((x) => (x.id === id ? { ...x, body: null, photoUrl: null, deletedAt: new Date().toISOString(), removedByModerator: byModerator } : x)) } : t))
-                }
-                onSent={(m) => setThread((t) => (t && !t.messages.some((x) => x.id === m.id) ? { ...t, messages: [...t.messages, m] } : t))}
-              />
             )}
-          </>
-        )}
-      </section>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {!channels ? (
+              <Loader2 className="m-4 h-4 w-4 animate-spin text-muted-foreground" />
+            ) : (
+              channels.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => open(c.id)}
+                  aria-current={c.id === activeId ? 'true' : undefined}
+                  className={`flex w-full items-start gap-2.5 border-b px-3 py-2.5 text-left hover:bg-muted/50 ${c.id === activeId ? 'bg-muted' : ''}`}
+                >
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+                    {c.type === 'SOCIETY' ? <Users className="h-4 w-4" /> : c.type === 'COMMITTEE' ? <ShieldCheck className="h-4 w-4" /> : c.title.replace(/\(.*\)/, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium">{c.title}</span>
+                      {c.unread > 0 && <Badge variant="default" className="rounded-full px-1.5">{c.unread > 99 ? '99+' : c.unread}</Badge>}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">{preview(c)}</span>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+          {!me?.isCommittee && me && <p className="border-t px-3 py-2 text-xs text-muted-foreground">Private chats can be started by committee members.</p>}
+        </aside>
 
-      {newChat && (
-        <NewChatDialog
-          onClose={() => setNewChat(false)}
-          onOpened={async (id) => {
-            setNewChat(false);
-            await loadChannels();
-            open(id);
-          }}
-        />
-      )}
-      {muting && (
-        <MuteDialog
-          message={muting}
-          onClose={() => setMuting(null)}
-          onDone={(text) => {
-            setMuting(null);
-            setError(null);
-            alertOk(text);
-          }}
-          onError={setError}
-        />
-      )}
+        {/* Conversation */}
+        <section className={`${showList ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col md:flex`} aria-label={active?.title || 'Conversation'}>
+          {error && (
+            <div role="alert" className="border-b bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+              {error}
+              <button type="button" className="ml-2 underline" onClick={() => setError(null)}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          {!active ? (
+            <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Choose a conversation.</div>
+          ) : (
+            <>
+              <header className="flex items-center gap-2 border-b px-3 py-2.5">
+                <Button size="icon-sm" variant="ghost" className="md:hidden" onClick={() => setShowList(true)} aria-label="Back to conversations">
+                  <ArrowLeft />
+                </Button>
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{active.title}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {active.type === 'SOCIETY' ? 'Everyone in the society' : active.type === 'COMMITTEE' ? 'Managing committee only' : 'Private chat'}
+                    {thread?.canModerate && ' · you can moderate'}
+                  </div>
+                </div>
+              </header>
+              {!thread ? (
+                <div className="flex flex-1 items-center justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <Conversation
+                  key={thread.channelId}
+                  thread={thread}
+                  me={me!}
+                  onLoadOlder={loadOlder}
+                  onError={setError}
+                  onMute={setMuting}
+                  onRemoved={(id, byModerator) =>
+                    setThread((t) => (t ? { ...t, messages: t.messages.map((x) => (x.id === id ? { ...x, body: null, photoUrl: null, deletedAt: new Date().toISOString(), removedByModerator: byModerator } : x)) } : t))
+                  }
+                  onSent={(m) => setThread((t) => (t && !t.messages.some((x) => x.id === m.id) ? { ...t, messages: [...t.messages, m] } : t))}
+                />
+              )}
+            </>
+          )}
+        </section>
+
+        {newChat && (
+          <NewChatDialog
+            onClose={() => setNewChat(false)}
+            onOpened={async (id) => {
+              setNewChat(false);
+              await loadChannels();
+              open(id);
+            }}
+          />
+        )}
+        {muting && (
+          <MuteDialog
+            message={muting}
+            onClose={() => setMuting(null)}
+            onDone={(text) => {
+              setMuting(null);
+              setError(null);
+              alertOk(text);
+            }}
+            onError={setError}
+          />
+        )}
+      </div>
     </div>
   );
 }

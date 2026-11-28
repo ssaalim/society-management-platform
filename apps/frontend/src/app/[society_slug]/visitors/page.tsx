@@ -1,5 +1,6 @@
 'use client';
 
+import { PageShell } from '@/components/ui/page-shell';
 import { useAuth } from '../../providers/auth-context';
 import { GateDesk } from '@/components/visitors/gate-desk';
 import { ResidentVisitors } from '@/components/visitors/resident-visitors';
@@ -10,5 +11,5 @@ const GATE_ROLES = ['SECURITY_SUPERVISOR', 'ESTATE_MANAGER', 'SUPER_ADMIN', 'SOC
 export default function VisitorsPage() {
   const { activeSociety } = useAuth();
   const role = activeSociety?.role || '';
-  return GATE_ROLES.includes(role) ? <GateDesk key={activeSociety?.societyId} /> : <ResidentVisitors key={activeSociety?.societyId} />;
+  return <PageShell>{GATE_ROLES.includes(role) ? <GateDesk key={activeSociety?.societyId} /> : <ResidentVisitors key={activeSociety?.societyId} />}</PageShell>;
 }

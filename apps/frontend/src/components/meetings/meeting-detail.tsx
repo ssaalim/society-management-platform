@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Ban, CalendarClock, CheckCircle2, FileText, Loader2, MapPin, Megaphone, Pencil, Plus, Printer, Trash2, Users } from 'lucide-react';
+import { Ban, CalendarClock, CheckCircle2, FileText, Loader2, MapPin, Megaphone, Pencil, Plus, Presentation, Printer, Trash2, Users } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -150,7 +150,7 @@ export function MeetingDetail({ slug, meetingId, myUserId }: { slug: string; mee
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={Presentation}
         crumbs={[{ label: 'Meetings', href: `/${slug}/meetings` }]}
         title={m.title}
         actions={

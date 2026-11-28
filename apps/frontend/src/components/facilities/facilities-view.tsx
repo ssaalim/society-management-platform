@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CheckCircle2, IndianRupee, Loader2, Pencil, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
+import { CalendarClock, CalendarDays, CheckCircle2, IndianRupee, Loader2, Pencil, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -213,7 +213,7 @@ export function FacilitiesView({ isOffice, canAccount }: { isOffice: boolean; ca
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={CalendarDays}
         title="Facilities & Services"
         description={
           isOffice

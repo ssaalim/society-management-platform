@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Download, KeyRound, Loader2, LogIn, LogOut, RefreshCw, Search, ShieldOff, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { Check, DoorOpen, Download, KeyRound, Loader2, LogIn, LogOut, RefreshCw, Search, ShieldCheck, ShieldOff, UserPlus, X } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ export function GateDesk() {
   const [tab, setTab] = useState('desk');
   return (
     <div className="space-y-4">
-      <PageHeader title="Visitors" description="Gate desk: log visitors, check guest passes and daily help, and keep the entry/exit log." />
+      <PageHeader icon={DoorOpen} title="Visitors" description="Gate desk: log visitors, check guest passes and daily help, and keep the entry/exit log." />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="desk">Gate desk</TabsTrigger>
