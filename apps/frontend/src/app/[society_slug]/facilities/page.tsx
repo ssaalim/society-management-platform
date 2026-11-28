@@ -1,5 +1,6 @@
 'use client';
 
+import { PageShell } from '@/components/ui/page-shell';
 import { useAuth } from '../../providers/auth-context';
 import { FacilitiesView } from '@/components/facilities/facilities-view';
 
@@ -11,5 +12,9 @@ export default function FacilitiesPage() {
   const { activeSociety } = useAuth();
   const role = activeSociety?.role || '';
   const isOffice = !!role && !RESIDENT_ROLES.includes(role);
-  return <FacilitiesView key={activeSociety?.societyId} isOffice={isOffice} canAccount={ACCOUNTS_ROLES.includes(role)} />;
+  return (
+    <PageShell>
+      <FacilitiesView key={activeSociety?.societyId} isOffice={isOffice} canAccount={ACCOUNTS_ROLES.includes(role)} />
+    </PageShell>
+  );
 }

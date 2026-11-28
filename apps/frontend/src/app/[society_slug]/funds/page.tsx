@@ -1,5 +1,6 @@
 'use client';
 
+import { PageShell } from '@/components/ui/page-shell';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../providers/auth-context';
 import { FundsList } from '@/components/funds/funds-list';
@@ -10,5 +11,9 @@ const MANAGERS = ['SUPER_ADMIN', 'SOCIETY_ADMIN', 'PRESIDENT', 'SECRETARY', 'TRE
 export default function FundsPage() {
   const { society_slug } = useParams<{ society_slug: string }>();
   const { activeSociety } = useAuth();
-  return <FundsList key={activeSociety?.societyId} slug={society_slug} canManage={MANAGERS.includes(activeSociety?.role || '')} />;
+  return (
+    <PageShell>
+      <FundsList key={activeSociety?.societyId} slug={society_slug} canManage={MANAGERS.includes(activeSociety?.role || '')} />
+    </PageShell>
+  );
 }

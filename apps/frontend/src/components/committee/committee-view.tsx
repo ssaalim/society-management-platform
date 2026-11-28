@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Crown, Loader2, Mail, Pencil, Phone, Plus, ShieldAlert, Trash2, UserMinus, Users } from 'lucide-react';
+import { ArrowRight, Crown, Landmark, Loader2, Mail, Pencil, Phone, Plus, ShieldAlert, Trash2, UserMinus, Users } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -130,7 +130,7 @@ export function CommitteeView({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={Landmark}
         title="Managing Committee"
         description={current ? `${current.name} committee · ${period(current)}` : 'The elected committee that runs the society.'}
       />

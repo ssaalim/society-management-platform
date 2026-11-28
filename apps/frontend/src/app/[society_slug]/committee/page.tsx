@@ -1,5 +1,6 @@
 'use client';
 
+import { PageShell } from '@/components/ui/page-shell';
 import { useAuth } from '../../providers/auth-context';
 import { CommitteeView } from '@/components/committee/committee-view';
 
@@ -8,5 +9,9 @@ const MANAGERS = ['SUPER_ADMIN', 'SOCIETY_ADMIN', 'PRESIDENT', 'SECRETARY'];
 
 export default function CommitteePage() {
   const { activeSociety } = useAuth();
-  return <CommitteeView key={activeSociety?.societyId} canManage={MANAGERS.includes(activeSociety?.role || '')} />;
+  return (
+    <PageShell>
+      <CommitteeView key={activeSociety?.societyId} canManage={MANAGERS.includes(activeSociety?.role || '')} />
+    </PageShell>
+  );
 }

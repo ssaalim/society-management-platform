@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Download, FileText, IndianRupee, Loader2, Lock, Pencil, Printer, Receipt, Send, Trash2, Undo2, Unlock, Wallet } from 'lucide-react';
+import { CreditCard, Download, FileText, IndianRupee, Loader2, Lock, Pencil, PiggyBank, Printer, Receipt, Send, Trash2, Undo2, Unlock, Wallet } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -152,7 +152,7 @@ export function FundDetail({ slug, fundId }: { slug: string; fundId: string }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={PiggyBank}
         crumbs={[{ label: 'Fund collection', href: `/${slug}/funds` }]}
         title={f.name}
         actions={

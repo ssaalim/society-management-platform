@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Loader2, Plus, QrCode, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, DoorOpen, Loader2, Plus, QrCode, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -114,7 +114,7 @@ export function ResidentVisitors() {
   if (visits && !myFlats.length) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Visitors" />
+        <PageHeader icon={DoorOpen} title="Visitors" />
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">Your account is not linked to a flat yet. Please contact the society office.</CardContent>
         </Card>
@@ -124,7 +124,7 @@ export function ResidentVisitors() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader icon={DoorOpen}
         title="Visitors"
         description="Allow people at the gate, invite guests with a pass, and keep track of your daily help."
         actions={
