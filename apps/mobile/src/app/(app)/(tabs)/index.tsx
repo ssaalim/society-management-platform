@@ -29,6 +29,7 @@ export default function Home() {
   const flats = useApi<{ flats: { id: string; label: string }[] }>('/visitors/mine');
   const bills = useApi<Bill[]>('/maintenance?mine=true');
   const notes = useApi<{ list: { id: string; status: string }[] }>('/notifications/my-notifications');
+  const parcels = useApi<{ id: string; carrier: string | null; description: string | null; status: string; pickupCode?: string; flatLabel: string }[]>('/security/parcels/mine');
   const notices = useApi<{ id: string; kindLabel: string; title: string; startsAt: string; endsAt: string | null; location: string | null; sudden: boolean }[]>('/security/notices');
 
   const flat = flats.data?.flats?.[0]?.label;
@@ -63,6 +64,7 @@ export default function Home() {
           bills.reload();
           notes.reload();
           notices.reload();
+          parcels.reload();
         }}
       >
         <Pressable onPress={() => router.push(due > 0 ? '/maintenance' : '/events')}>
@@ -80,6 +82,21 @@ export default function Home() {
           </LinearGradient>
         </Pressable>
 
+        {(parcels.data || [])
+          .filter((p) => p.status === 'AT_GATE')
+          .map((p) => (
+            <View key={p.id} style={[st.notice, { backgroundColor: '#ECFEFF', borderColor: '#A5F3FC' }]}>
+              <Ionicons name="cube-outline" size={22} color="#0E7490" />
+              <View style={{ flex: 1 }}>
+                <T style={{ color: '#0E7490', fontSize: 12 }}>Parcel waiting at the gate</T>
+                <T weight="medium">{[p.carrier, p.description].filter(Boolean).join(' – ') || 'Parcel'}</T>
+                <T style={{ color: C.sub, fontSize: 12 }}>Show this code to security</T>
+              </View>
+              <T weight="semibold" style={{ fontSize: 22, letterSpacing: 3, color: '#0E7490' }}>
+                {p.pickupCode}
+              </T>
+            </View>
+          ))}
         {(notices.data || []).slice(0, 2).map((n) => (
           <View key={n.id} style={st.notice}>
             <Ionicons name="megaphone-outline" size={22} color="#7C3AED" />

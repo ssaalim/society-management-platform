@@ -43,6 +43,7 @@ import {
   PiggyBank,
   MessagesSquare,
   X,
+  Siren,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/auth-context';
 import { useTheme } from '../../app/providers/theme-context';
@@ -128,6 +129,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: 'Facilities', href: (s) => `/${s}/facilities`, icon: CalendarDays },
       { label: 'Meetings', href: (s) => `/${s}/meetings`, icon: Presentation },
       { label: 'Visitors', href: (s) => `/${s}/visitors`, icon: DoorOpen },
+      { label: 'Security desk', href: (s) => `/${s}/security-desk`, icon: Siren },
       { label: 'Assets', href: (s) => `/${s}/assets`, icon: Box, permission: 'society:read' },
       { label: 'AI Assistant', href: (s) => `/${s}/ai-assistant`, icon: Bot },
     ],
@@ -149,15 +151,15 @@ function canSee(item: NavItem, role: string, permissions: string[]) {
   if (['SUPER_ADMIN', 'PRESIDENT', 'SECRETARY', 'SOCIETY_ADMIN'].includes(role)) return true;
   const allow = (labels: string[]) => labels.includes(item.label);
   if (role === 'ACCOUNTANT' || role === 'TREASURER') {
-    return allow(['Dashboard', 'Maintenance', 'Payments', 'Accounting', 'Reports', 'Flats', 'Members', 'Complaints', 'Facilities', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Fund collection', 'Chat']);
+    return allow(['Dashboard', 'Maintenance', 'Payments', 'Accounting', 'Reports', 'Flats', 'Members', 'Complaints', 'Facilities', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Security desk', 'Fund collection', 'Chat']);
   }
   if (role === 'AUDITOR') return allow(['Dashboard', 'Accounting', 'Reports', 'Flats', 'Members', 'Complaints', 'Committee', 'Meetings', 'Visitors', 'Fund collection', 'Chat']);
   if (['ESTATE_MANAGER', 'MAINTENANCE_INCHARGE'].includes(role)) {
-    return allow(['Dashboard', 'Assets', 'Complaints', 'Facilities', 'Flats', 'Maintenance', 'Reports', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Fund collection', 'Chat']);
+    return allow(['Dashboard', 'Assets', 'Complaints', 'Facilities', 'Flats', 'Maintenance', 'Reports', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Security desk', 'Fund collection', 'Chat']);
   }
-  if (role === 'SECURITY_SUPERVISOR') return allow(['Dashboard', 'Flats', 'Resident Portal', 'Complaints', 'Committee', 'Meetings', 'Visitors', 'Chat']);
+  if (role === 'SECURITY_SUPERVISOR') return allow(['Dashboard', 'Flats', 'Resident Portal', 'Complaints', 'Committee', 'Meetings', 'Visitors', 'Security desk', 'Chat']);
   if (['COMMITTEE_MEMBER', 'VICE_PRESIDENT', 'JOINT_SECRETARY', 'CULTURAL_SECRETARY', 'LEGAL_ADVISOR'].includes(role)) {
-    return allow(['Dashboard', 'Members', 'Flats', 'Maintenance', 'Payments', 'Assets', 'Complaints', 'Facilities', 'Reports', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Fund collection', 'Chat']);
+    return allow(['Dashboard', 'Members', 'Flats', 'Maintenance', 'Payments', 'Assets', 'Complaints', 'Facilities', 'Reports', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Security desk', 'Fund collection', 'Chat']);
   }
   if (['OWNER', 'CO_OWNER', 'TENANT', 'FAMILY_MEMBER', 'MEMBER'].includes(role) || !role) {
     return allow(['Dashboard', 'Resident Portal', 'Maintenance', 'Payments', 'Complaints', 'Facilities', 'AI Assistant', 'Committee', 'Meetings', 'Visitors', 'Fund collection', 'Chat']);

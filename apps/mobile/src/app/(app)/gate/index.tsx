@@ -25,6 +25,8 @@ const ACTIONS: { label: string; icon: IconName; color: string; href: Href }[] = 
   { label: 'Alert', icon: 'warning-outline', color: '#D97706', href: { pathname: '/gate/alert', params: { kind: 'ALERT' } } },
   { label: 'Dispute', icon: 'people-outline', color: '#D97706', href: { pathname: '/gate/alert', params: { kind: 'DISPUTE' } } },
   { label: 'Visit / drive notice', icon: 'megaphone-outline', color: '#7C3AED', href: '/gate/notice' },
+  { label: 'Parcels', icon: 'cube-outline', color: '#0E7490', href: '/gate/parcels' },
+  { label: 'Log book', icon: 'book-outline', color: '#0E7490', href: '/gate/logbook' },
   { label: 'Open alerts', icon: 'list-outline', color: '#475569', href: '/gate/alerts' },
 ];
 
@@ -41,6 +43,8 @@ export default function GateDesk() {
   const wide = width >= 760;
   const alerts = useApi<{ id: string; status: string }[]>(canUseGate(society?.role) ? '/security/alerts' : null);
   const openAlerts = (alerts.data || []).filter((a) => a.status === 'OPEN').length;
+  const log = useApi<{ id: string; kind: string; text: string; authorName: string | null; createdAt: string }[]>(canUseGate(society?.role) ? '/security/logbook?days=2' : null);
+  const lastHandover = (log.data || []).find((l) => l.kind === 'HANDOVER');
 
   useFocusEffect(
     useCallback(() => {
@@ -94,6 +98,14 @@ export default function GateDesk() {
       />
       <Body loading={loading && !data} error={error} onRefresh={() => (reload(), alerts.reload())} style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 16 } : undefined}>
         <View style={{ gap: 12, width: wide ? 340 : '100%' }}>
+          {lastHandover && (
+            <Pressable onPress={() => router.push('/gate/logbook')} style={{ backgroundColor: '#F5F8FF', borderColor: '#D6E0FA', borderWidth: 1, borderRadius: 14, padding: 12, gap: 2 }}>
+              <T style={{ color: '#2F5BD3', fontSize: 12 }}>
+                Last handover · {lastHandover.authorName || 'guard'} · {timeOf(lastHandover.createdAt)}
+              </T>
+              <T numberOfLines={3}>{lastHandover.text}</T>
+            </Pressable>
+          )}
           <Pressable
             onPress={() => router.push({ pathname: '/gate/alert', params: { kind: 'SOS' } })}
             style={({ pressed }) => [{ backgroundColor: C.red, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { opacity: 0.85 }]}

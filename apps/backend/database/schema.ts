@@ -872,6 +872,53 @@ export const gateNotices = pgTable('gate_notices', {
   idxGateNoticesSociety: index('idx_gate_notices_society').on(table.societyId, table.startsAt),
 }));
 
+// Expo push tokens of the phones a user is signed in on (resident or security app).
+export const pushTokens = pgTable('push_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  token: varchar('token', { length: 200 }).notNull(),
+  platform: varchar('platform', { length: 20 }),
+  app: varchar('app', { length: 20 }),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
+  disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  uqPushToken: uniqueIndex('uq_push_tokens_token').on(table.token),
+}));
+
+// Parcels held at the gate for a flat. The flat's residents see the pickup code in the app; the guard hands the
+// parcel over against it.
+export const gateParcels = pgTable('gate_parcels', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  societyId: uuid('society_id').references(() => societies.id, { onDelete: 'cascade' }).notNull(),
+  flatId: uuid('flat_id').references(() => flats.id, { onDelete: 'cascade' }).notNull(),
+  carrier: varchar('carrier', { length: 60 }),
+  description: varchar('description', { length: 200 }),
+  recipientName: varchar('recipient_name', { length: 120 }),
+  pickupCode: varchar('pickup_code', { length: 6 }).notNull(),
+  status: varchar('status', { length: 20 }).default('AT_GATE').notNull(), // AT_GATE, COLLECTED, RETURNED
+  receivedBy: uuid('received_by').references(() => users.id, { onDelete: 'set null' }),
+  receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+  collectedByName: varchar('collected_by_name', { length: 120 }),
+  handedBy: uuid('handed_by').references(() => users.id, { onDelete: 'set null' }),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  note: varchar('note', { length: 300 }),
+}, (table) => ({
+  idxGateParcels: index('idx_gate_parcels_society').on(table.societyId, table.status),
+}));
+
+// The gate log book: notes guards leave for the next shift (HANDOVER) or for the record (NOTE).
+export const gateLogbook = pgTable('gate_logbook', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  societyId: uuid('society_id').references(() => societies.id, { onDelete: 'cascade' }).notNull(),
+  kind: varchar('kind', { length: 20 }).default('NOTE').notNull(), // HANDOVER, NOTE
+  text: text('text').notNull(),
+  authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  idxGateLogbook: index('idx_gate_logbook_society').on(table.societyId, table.createdAt),
+}));
+
 // Facility & service charges: the society's catalogue (hall booking, flat transfer fee, lift use for shifting, ...)
 export const serviceCharges = pgTable('service_charges', {
   id: uuid('id').primaryKey().defaultRandom(),

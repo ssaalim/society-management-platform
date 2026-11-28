@@ -15,12 +15,14 @@ import {
 } from '../../../database/schema';
 import { eq, and, inArray, desc, sql } from 'drizzle-orm';
 import { ClsService } from 'nestjs-cls';
+import { PushService } from './push.service';
 
 @Injectable()
 export class NotificationService {
   constructor(
     @Inject(DRIZZLE_PROVIDER) private readonly db: DrizzleDB,
     private readonly cls: ClsService,
+    private readonly push: PushService,
   ) {}
 
   private get activeTenantId() {
@@ -53,6 +55,8 @@ export class NotificationService {
         sentAt: new Date(),
       }).returning();
 
+      // Also to the recipient's phones (batched; never blocks or fails the caller).
+      this.push.enqueue(data.recipientUserId, data.title, data.body);
       return record[0];
     } catch (err) {
       console.error('Failed to create in-app notification:', err);

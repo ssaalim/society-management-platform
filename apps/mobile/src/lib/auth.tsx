@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setSession, setUnauthorizedHandler } from './api';
 import { storage } from './storage';
+import { registerForPush, unregisterPush } from './push';
 
 export interface Membership {
   societyId: string;
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSociety(chosen);
     await storage.set(TOKEN, token);
     await storage.set(SOCIETY, chosen.societyId);
+    registerForPush();
   }, []);
 
   useEffect(() => {
@@ -96,7 +98,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       adoptSession: async (session) => {
         await adopt(session.token, session, await storage.get(SOCIETY));
       },
-      signOut: reset,
+      signOut: async () => {
+        await unregisterPush();
+        await reset();
+      },
       switchSociety: async (id) => {
         const m = memberships.find((x) => x.societyId === id);
         if (!m) return;
