@@ -15,12 +15,14 @@ import {
 } from '../../../database/schema';
 import { eq, and, inArray, desc, sql } from 'drizzle-orm';
 import { ClsService } from 'nestjs-cls';
+import { Popup, PushService } from './push.service';
 
 @Injectable()
 export class NotificationService {
   constructor(
     @Inject(DRIZZLE_PROVIDER) private readonly db: DrizzleDB,
     private readonly cls: ClsService,
+    private readonly push: PushService,
   ) {}
 
   private get activeTenantId() {
@@ -36,6 +38,8 @@ export class NotificationService {
     title: string;
     body: string;
     channel?: string;
+    /** Makes the app show it as a pop-up (walk-in approval, SOS, parcel, notice). */
+    popup?: Popup;
   }) {
     const societyId = data.societyId || this.activeTenantId;
     if (!societyId || !data.recipientUserId) return null;
@@ -53,6 +57,8 @@ export class NotificationService {
         sentAt: new Date(),
       }).returning();
 
+      // Also to the recipient's phones (batched; never blocks or fails the caller).
+      this.push.enqueue(data.recipientUserId, data.title, data.body, data.popup ? { ...data.popup, societyId } : undefined);
       return record[0];
     } catch (err) {
       console.error('Failed to create in-app notification:', err);
@@ -63,7 +69,7 @@ export class NotificationService {
   /**
    * Dispatches notifications to all users holding specific roles in the society.
    */
-  async notifyRoles(targetRoles: string[], title: string, body: string) {
+  async notifyRoles(targetRoles: string[], title: string, body: string, popup?: Popup) {
     const societyId = this.activeTenantId;
     if (!societyId || targetRoles.length === 0) return;
 
@@ -88,6 +94,7 @@ export class NotificationService {
             recipientUserId: userId,
             title,
             body,
+            popup,
           })
         )
       );

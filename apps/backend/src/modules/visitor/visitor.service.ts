@@ -3,6 +3,8 @@ import { ClsService } from 'nestjs-cls';
 import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { randomInt } from 'crypto';
 import { DRIZZLE_PROVIDER, DrizzleDB } from '@core/database/database.module';
+import { ResidencyService } from '@core/residency/residency.service';
+import type { Popup } from '../notification/push.service';
 import { auditLogs, dailyHelp, dailyHelpFlats, flats, floors, roles, userSocieties, users, visitorPasses, visitors, wings } from '../../../database/schema';
 import { NotificationService } from '../notification/notification.service';
 import { DailyHelpDto, PassDto, WalkInDto } from './dto/visitor.dto';
@@ -36,6 +38,7 @@ export class VisitorService {
     @Inject(DRIZZLE_PROVIDER) private readonly db: DrizzleDB,
     private readonly cls: ClsService,
     private readonly notificationService: NotificationService,
+    private readonly residency: ResidencyService,
   ) {}
 
   private get societyId(): string {
@@ -54,29 +57,17 @@ export class VisitorService {
     return { userId, role, isGate: GATE_ROLES.includes(role), flatIds: await this.flatsOf(userId) };
   }
 
-  /** Flats a user owns or rents in this society. */
-  private async flatsOf(userId: string): Promise<string[]> {
-    const rows = (await this.db.execute(sql`
-      select fo.flat_id as "flatId" from owners o join flat_owners fo on fo.owner_id = o.id and fo.is_current
-      where o.user_id = ${userId} and o.society_id = ${this.societyId}
-      union
-      select ft.flat_id from tenants t join flat_tenants ft on ft.tenant_id = t.id and ft.is_active
-      where t.user_id = ${userId} and ft.society_id = ${this.societyId}
-    `)) as unknown as { flatId: string }[];
-    return rows.map((r) => r.flatId);
+  /** Flats where the user is at home in this society (not flats they own and have let out). */
+  private flatsOf(userId: string): Promise<string[]> {
+    return this.residency.homeFlatIdsOf(userId);
   }
 
-  /** People living in / owning a flat (who get the gate notifications). */
-  private async residentsOf(flatId: string): Promise<string[]> {
-    const rows = (await this.db.execute(sql`
-      select o.user_id as "userId" from owners o join flat_owners fo on fo.owner_id = o.id and fo.is_current
-      where fo.flat_id = ${flatId} and o.society_id = ${this.societyId}
-      union
-      select t.user_id from tenants t join flat_tenants ft on ft.tenant_id = t.id and ft.is_active
-      where ft.flat_id = ${flatId} and ft.society_id = ${this.societyId}
-    `)) as unknown as { userId: string }[];
-    return rows.map((r) => r.userId);
+
+  /** Who decides at the gate for a flat: its tenants when rented out, otherwise its owners. */
+  private residentsOf(flatId: string): Promise<string[]> {
+    return this.residency.occupantsOf(flatId);
   }
+
 
   private async assertGate(userId: string): Promise<Actor> {
     const a = await this.actor(userId);
@@ -172,7 +163,9 @@ export class VisitorService {
     await this.tellFlat(
       dto.flatId,
       confirmed ? `${TYPE_LABEL[dto.type]} let in` : `${TYPE_LABEL[dto.type]} at the gate`,
-      confirmed ? `${who} was let in after you confirmed by phone.` : `${who} is at the gate for ${view.flatLabel}. Open Visitors to allow or deny.`,
+      confirmed ? `${who} was let in after you confirmed by phone.` : `${who} is at the gate for ${view.flatLabel}. Allow or deny?`,
+      // Waiting walk-ins ring on the occupant's phone with an approve/deny pop-up.
+      confirmed ? undefined : { kind: 'WALK_IN', id: row.id },
     );
     await this.audit(userId, confirmed ? 'VISITOR_LET_IN' : 'VISITOR_LOGGED', row.id, { name: dto.name, flatId: dto.flatId });
     return view;
@@ -575,9 +568,9 @@ export class VisitorService {
 
   // ---------------------------------------------------------------- helpers
 
-  private async tellFlat(flatId: string, title: string, body: string) {
+  private async tellFlat(flatId: string, title: string, body: string, popup?: Popup) {
     for (const recipientUserId of await this.residentsOf(flatId)) {
-      await this.notificationService.createInAppNotification({ societyId: this.societyId, recipientUserId, title, body });
+      await this.notificationService.createInAppNotification({ societyId: this.societyId, recipientUserId, title, body, popup });
     }
   }
 

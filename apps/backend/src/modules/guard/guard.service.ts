@@ -17,6 +17,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const normalise = (code: string) => (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const MAX_PIN_FAILS = 5;
 const LOCK_MIN = 15;
+const WEAK_PINS = new Set(['1234', '4321', '0123', '2345', '3456', '4567', '5678', '6789', '9876', '1212', '1122', '2580', '1004', '2000']);
 
 /**
  * Security guards on shared gate devices. The office pairs a device once (short code), sets each guard's duty time
@@ -106,6 +107,79 @@ export class GuardService {
     await this.db.update(staff).set({ pinHash: bcrypt.hashSync(pin, 10), pinFailed: 0, pinLockedUntil: null, updatedAt: new Date() }).where(eq(staff.id, g.id));
     await this.audit(this.societyId, userId, 'GUARD_PIN_RESET', staffId);
     return { pin, name: g.name };
+  }
+
+  // ---------------------------------------------------------------- residents: who is on duty
+
+  /**
+   * Guards on duty now by their duty time, for everyone in the society (resident app, Security tab): name, shift,
+   * and whether they have signed in at a gate device this shift. Their phone number is shared only while on duty.
+   */
+  async onDuty() {
+    const rows = await this.db
+      .select()
+      .from(staff)
+      .where(and(eq(staff.societyId, this.societyId), inArray(staff.role, GUARD_STAFF_ROLES)))
+      .orderBy(staff.name);
+    const now = new Date();
+    const on = rows.map((g) => ({ g, shift: currentShift(g.shiftStart, g.shiftEnd, g.shiftDays, now) })).filter((x) => x.shift);
+    const userIds = on.map((x) => x.g.userId).filter((x): x is string => !!x);
+    const signIns = userIds.length
+      ? await this.db
+          .select({ userId: auditLogs.userId, at: auditLogs.createdAt, values: auditLogs.newValues })
+          .from(auditLogs)
+          .where(and(eq(auditLogs.societyId, this.societyId), eq(auditLogs.action, 'GUARD_DEVICE_SIGN_IN'), inArray(auditLogs.userId, userIds)))
+      : [];
+    return on.map(({ g, shift }) => {
+      const since = shift!.start.getTime() - GRACE_MIN * 60_000;
+      const last = signIns
+        .filter((s) => s.userId === g.userId && new Date(s.at as any).getTime() >= since)
+        .sort((a, b) => new Date(b.at as any).getTime() - new Date(a.at as any).getTime())[0];
+      return {
+        staffId: g.id,
+        name: (g.name || '').replace(/\s*\(.*\)$/, '').trim(),
+        shiftLabel: shiftLabel(g.shiftStart, g.shiftEnd, null),
+        until: shift!.end,
+        mobile: g.mobile || null,
+        signedInAt: last ? last.at : null,
+        gate: last ? ((last.values as any)?.device as string) || null : null,
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------- guard: own PIN
+
+  /** The guard record linked to the signed-in account in this society, if any. */
+  async myGuard(userId: string) {
+    const [g] = await this.db.select().from(staff).where(and(eq(staff.userId, userId), eq(staff.societyId, this.societyId)));
+    if (!g || !GUARD_STAFF_ROLES.includes(g.role)) return null;
+    return { staffId: g.id, name: g.name, hasPin: !!g.pinHash, shiftLabel: shiftLabel(g.shiftStart, g.shiftEnd, g.shiftDays) };
+  }
+
+  /**
+   * A guard changes their own PIN: the current PIN is required (wrong ones count towards the same lock-out as
+   * sign-in), and the new one must be 4 digits and not an easy one to guess.
+   */
+  async changeMyPin(userId: string, dto: { currentPin: string; newPin: string }) {
+    const [g] = await this.db.select().from(staff).where(and(eq(staff.userId, userId), eq(staff.societyId, this.societyId)));
+    if (!g || !GUARD_STAFF_ROLES.includes(g.role)) throw new ForbiddenException('Only security guards have a gate PIN.');
+    if (!g.pinHash) throw new ForbiddenException('No PIN set for you yet. Ask the society office.');
+    if (g.pinLockedUntil && g.pinLockedUntil > new Date()) throw new ForbiddenException('Too many wrong PINs. Try again in a few minutes, or ask the office to reset your PIN.');
+    if (!/^\d{4}$/.test(dto.currentPin || '') || !bcrypt.compareSync(dto.currentPin, g.pinHash)) {
+      const fails = g.pinFailed + 1;
+      await this.db
+        .update(staff)
+        .set({ pinFailed: fails >= MAX_PIN_FAILS ? 0 : fails, pinLockedUntil: fails >= MAX_PIN_FAILS ? new Date(Date.now() + LOCK_MIN * 60_000) : null })
+        .where(eq(staff.id, g.id));
+      throw new UnauthorizedException(fails >= MAX_PIN_FAILS ? `Too many wrong PINs. Locked for ${LOCK_MIN} minutes.` : 'Your current PIN is wrong.');
+    }
+    const pin = dto.newPin || '';
+    if (!/^\d{4}$/.test(pin)) throw new BadRequestException('The new PIN must be 4 digits.');
+    if (pin === dto.currentPin) throw new BadRequestException('The new PIN must be different from the current one.');
+    if (WEAK_PINS.has(pin) || /^(\d)\1{3}$/.test(pin)) throw new BadRequestException('That PIN is too easy to guess. Choose another.');
+    await this.db.update(staff).set({ pinHash: bcrypt.hashSync(pin, 10), pinFailed: 0, pinLockedUntil: null, updatedAt: new Date() }).where(eq(staff.id, g.id));
+    await this.audit(this.societyId, userId, 'GUARD_PIN_CHANGED', g.id);
+    return { changed: true };
   }
 
   // ---------------------------------------------------------------- office: devices
@@ -221,7 +295,7 @@ export class GuardService {
     const user = await this.ensureAccount(g, d.societyId);
     const expiresIn = Math.max(600, Math.round((shift.end.getTime() + GRACE_MIN * 60_000 - Date.now()) / 1000));
     await this.audit(d.societyId, user.id, 'GUARD_DEVICE_SIGN_IN', g.id, { device: d.name });
-    const session = await this.auth.sessionFor(user, { expiresInSeconds: expiresIn });
+    const session = await this.auth.sessionFor(user, { expiresInSeconds: expiresIn, kind: 'guard' });
     return { ...session, guard: { staffId: g.id, name: g.name, shiftEndsAt: shift.end, deviceName: d.name } };
   }
 

@@ -6,6 +6,7 @@ import { C, monthOf, rupees, shortDate } from '@/lib/theme';
 
 export interface BillRow {
   id: string;
+  flatId?: string | null;
   billNumber: string;
   periodStart: string;
   dueDate: string;

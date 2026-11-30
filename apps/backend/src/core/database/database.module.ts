@@ -881,6 +881,55 @@ export const DRIZZLE_PROVIDER = 'DRIZZLE_PROVIDER';
             created_at timestamptz NOT NULL DEFAULT now()
           );`, 'gate_notices table');
         await runSafe(() => client`CREATE INDEX IF NOT EXISTS idx_gate_notices_society ON gate_notices (society_id, starts_at);`, 'gate notices index');
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS push_tokens (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            token varchar(200) NOT NULL,
+            platform varchar(20),
+            app varchar(20),
+            last_seen_at timestamptz NOT NULL DEFAULT now(),
+            disabled_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );`, 'push_tokens table');
+        await runSafe(() => client`CREATE UNIQUE INDEX IF NOT EXISTS uq_push_tokens_token ON push_tokens (token);`, 'push tokens unique');
+        // Resident assistant: questions asked per person, society and day (for the daily limit).
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS assistant_usage (
+            user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            day date NOT NULL,
+            count integer NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, society_id, day)
+          );`, 'assistant_usage table');
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS gate_parcels (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            flat_id uuid NOT NULL REFERENCES flats(id) ON DELETE CASCADE,
+            carrier varchar(60),
+            description varchar(200),
+            recipient_name varchar(120),
+            pickup_code varchar(6) NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'AT_GATE',
+            received_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            received_at timestamptz NOT NULL DEFAULT now(),
+            collected_by_name varchar(120),
+            handed_by uuid REFERENCES users(id) ON DELETE SET NULL,
+            closed_at timestamptz,
+            note varchar(300)
+          );`, 'gate_parcels table');
+        await runSafe(() => client`CREATE INDEX IF NOT EXISTS idx_gate_parcels_society ON gate_parcels (society_id, status);`, 'gate parcels index');
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS gate_logbook (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            kind varchar(20) NOT NULL DEFAULT 'NOTE',
+            text text NOT NULL,
+            author_id uuid REFERENCES users(id) ON DELETE SET NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );`, 'gate_logbook table');
+        await runSafe(() => client`CREATE INDEX IF NOT EXISTS idx_gate_logbook_society ON gate_logbook (society_id, created_at);`, 'gate logbook index');
         await runSafe(() => client`CREATE UNIQUE INDEX IF NOT EXISTS uq_ledgers_system_key ON ledgers (society_id, system_key) WHERE system_key IS NOT NULL;`, 'ledgers system_key unique');
 
         return drizzle(client, { schema });

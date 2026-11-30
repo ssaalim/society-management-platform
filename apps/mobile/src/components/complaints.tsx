@@ -15,6 +15,7 @@ export const CATEGORIES: { key: string; label: string; icon: IconName }[] = [
 
 export interface Complaint {
   id: string;
+  flatId?: string | null;
   title: string;
   description: string;
   status: string;

@@ -124,20 +124,4 @@ export class UserRepository extends GlobalBaseRepository<typeof users> {
     return rows[0] || null;
   }
 
-  /**
-   * Return all active users (for dev login picker).
-   */
-  async findAllActive() {
-    return this.db
-      .select({
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        mobile: users.mobile,
-        avatarUrl: users.avatarUrl,
-        defaultSocietyId: users.defaultSocietyId,
-      })
-      .from(users)
-      .where(eq(users.isActive, true));
-  }
 }

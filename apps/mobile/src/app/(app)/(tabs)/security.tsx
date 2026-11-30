@@ -1,7 +1,7 @@
 import React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, Body, Button, Card, Header, IconBubble, IconName, SectionTitle, T } from '@/components/ui';
+import { Avatar, Badge, Body, Button, Card, Header, IconBubble, IconName, Ionicons, SectionTitle, T } from '@/components/ui';
 import { useApi } from '@/lib/use-api';
 import { useAuth } from '@/lib/auth';
 import { canUseGate } from '@/lib/roles';
@@ -12,6 +12,7 @@ export default function Security() {
   const visitors = useApi<{ visits: any[] }>('/visitors/mine');
   const pending = (visitors.data?.visits || []).filter((v) => v.status === 'PENDING' && !v.noResponse);
   const inside = (visitors.data?.visits || []).filter((v) => v.status === 'INSIDE');
+  const duty = useApi<{ staffId: string; name: string; shiftLabel: string; until: string; mobile: string | null; signedInAt: string | null; gate: string | null }[]>('/guards/on-duty');
 
   const rows: { icon: IconName; color: string; title: string; hint: string; onPress: () => void }[] = [
     { icon: 'people-outline', color: '#5B7CFA', title: 'My visitors', hint: 'Approve, decline, history', onPress: () => router.push('/visitors') },
@@ -24,7 +25,14 @@ export default function Security() {
   return (
     <View style={{ flex: 1 }}>
       <Header title="Security" back={false} />
-      <Body loading={visitors.loading && !visitors.data} error={visitors.error} onRefresh={visitors.reload}>
+      <Body
+        loading={visitors.loading && !visitors.data}
+        error={visitors.error}
+        onRefresh={() => {
+          visitors.reload();
+          duty.reload();
+        }}
+      >
         {pending.length > 0 && (
           <Card style={{ backgroundColor: C.purpleSoft, borderColor: '#DCD5FB', gap: 10 }}>
             <T weight="medium">
@@ -52,6 +60,29 @@ export default function Security() {
             ))}
           </Card>
         )}
+        <SectionTitle>On duty now</SectionTitle>
+        <Card style={{ gap: 12 }}>
+          {duty.data && !duty.data.length && <T style={{ color: C.sub }}>No guard is rostered for this time. Call the society office if you need help at the gate.</T>}
+          {!duty.data && <T style={{ color: C.sub }}>{duty.error ? 'Could not load the duty roster.' : 'Loading…'}</T>}
+          {(duty.data || []).map((g) => (
+            <View key={g.staffId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Avatar name={g.name} size={44} />
+              <View style={{ flex: 1 }}>
+                <T weight="medium">{g.name}</T>
+                <T style={{ color: C.sub, fontSize: 13 }}>
+                  Until {timeOf(g.until)}
+                  {g.signedInAt ? ` · at ${g.gate || 'the gate'} since ${timeOf(g.signedInAt)}` : ''}
+                </T>
+              </View>
+              {g.signedInAt ? <Badge label="At the gate" tone="green" /> : <Badge label="Rostered" tone="grey" />}
+              {g.mobile && (
+                <Pressable onPress={() => Linking.openURL(`tel:${g.mobile}`)} hitSlop={8} accessibilityLabel={`Call ${g.name}`}>
+                  <Ionicons name="call" size={22} color={C.green} />
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </Card>
         {rows.map((r) => (
           <Card key={r.title} onPress={r.onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <IconBubble name={r.icon} color={r.color} bg={C.card} size={44} />

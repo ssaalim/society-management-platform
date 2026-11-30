@@ -27,6 +27,7 @@ import { HealthModule } from './modules/health/health.module';
 import { QueueModule } from './modules/queue/queue.module';
 import { WorkerModule } from './modules/worker/worker.module';
 import { AuditModule } from './core/audit/audit.module';
+import { ResidencyModule } from './core/residency/residency.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { FacilityModule } from './modules/facility/facility.module';
 import { CommitteeModule } from './modules/committee/committee.module';
@@ -107,6 +108,7 @@ import { StorageModule } from './core/storage/storage.module';
     QueueModule,
     WorkerModule,
     AuditModule,
+    ResidencyModule,
     CustomReportModule,
     SearchModule,
     StorageModule,

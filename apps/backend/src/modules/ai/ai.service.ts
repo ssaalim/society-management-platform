@@ -123,23 +123,6 @@ Management Committee
   }
 
   /**
-   * GenAI RAG: Scopes answers based on context.
-   */
-  async chatWithSociety(message: string) {
-    const activeTenantId = this.activeTenantId;
-    const societyProfile = await this.db.query.societies.findFirst({
-      where: eq(societies.id, activeTenantId),
-    });
-
-    const societyName = societyProfile?.name || 'Society';
-
-    // Mock interactive responses incorporating society parameters
-    const reply = `According to the active registry of ${societyName}, your request for detail updates is captured. Let me know if I should query invoice logs or circular archives.`;
-
-    return { reply };
-  }
-
-  /**
    * OCR: extracts invoice structured items.
    */
   async ocrInvoice(fileBase64: string) {

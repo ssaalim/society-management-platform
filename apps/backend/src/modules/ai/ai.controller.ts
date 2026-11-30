@@ -3,9 +3,12 @@ import {
   Post, 
   Body, 
   UseGuards, 
-  Get 
+  Get,
+  Req
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AIService } from './ai.service';
+import { AssistantService, ChatTurn } from './assistant.service';
 import { SupabaseAuthGuard } from '@core/auth/supabase.guard';
 import { TenantGuard } from '@core/tenant/tenant.guard';
 import { RolesGuard } from '@core/auth/roles.guard';
@@ -17,7 +20,10 @@ import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 @UseGuards(SupabaseAuthGuard, TenantGuard, RolesGuard)
 @Controller('ai')
 export class AIController {
-  constructor(private readonly aiService: AIService) {}
+  constructor(
+    private readonly aiService: AIService,
+    private readonly assistant: AssistantService,
+  ) {}
 
   @ApiOperation({ summary: 'Summarize meeting transcripts into structured minutes bullet coordinates' })
   @RequirePermissions('member:read')
@@ -66,11 +72,11 @@ export class AIController {
     };
   }
 
-  @ApiOperation({ summary: 'Answer queries scoping documents and parameters contexts' })
-  @RequirePermissions('member:read')
+  @ApiOperation({ summary: 'Ask the society assistant (answers from my own data in this society; daily limit per person)' })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('chat')
-  async chat(@Body('message') message: string) {
-    const result = await this.aiService.chatWithSociety(message);
+  async chat(@Body() body: { message: string; history?: ChatTurn[] }, @Req() req: any) {
+    const result = await this.assistant.ask(req.user.id, body?.message, Array.isArray(body?.history) ? body.history : []);
     return {
       success: true,
       data: result,

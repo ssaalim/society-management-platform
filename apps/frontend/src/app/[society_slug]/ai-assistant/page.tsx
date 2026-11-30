@@ -75,12 +75,15 @@ export default function AIAssistantPage() {
     setIsLoading(true);
 
     try {
-      const res = await apiClient.post('/ai/chat', { message: userMsg });
+      // Recent turns go along so follow-up questions make sense.
+      const history = chatLog.slice(-10).map((m) => ({ role: m.sender === 'user' ? 'user' : 'assistant', content: m.text }));
+      const res = await apiClient.post('/ai/chat', { message: userMsg, history });
       if (res.data?.success) {
         setChatLog((prev) => [...prev, { sender: 'ai', text: res.data.data.reply }]);
       }
     } catch (err) {
-      setChatLog((prev) => [...prev, { sender: 'ai', text: 'I mapped society info parameters. (Mock response prompt).' }]);
+      const msg = (err as any)?.response?.data?.message || 'The assistant could not answer right now. Please try again later.';
+      setChatLog((prev) => [...prev, { sender: 'ai', text: msg }]);
     } finally {
       setIsLoading(false);
     }

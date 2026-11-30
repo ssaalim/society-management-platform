@@ -5,6 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Body, Header, IconBubble, IconName, Ionicons, SearchBox, T } from '@/components/ui';
 import { cleanName, useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/use-api';
+import { useFlats } from '@/lib/flats';
+import { FlatSwitcher } from '@/components/flat-switcher';
 import { C, TILE_BG, rupees, shortDate, timeOf } from '@/lib/theme';
 
 const TILES: { label: string; icon: IconName; color: string; href: Href; keywords: string }[] = [
@@ -18,6 +20,7 @@ const TILES: { label: string; icon: IconName; color: string; href: Href; keyword
 
 interface Bill {
   id: string;
+  flatId: string;
   remainingBalance: string;
   status: string;
   dueDate: string;
@@ -26,15 +29,17 @@ interface Bill {
 export default function Home() {
   const { user } = useAuth();
   const [q, setQ] = useState('');
-  const flats = useApi<{ flats: { id: string; label: string }[] }>('/visitors/mine');
+  const { inView } = useFlats();
   const bills = useApi<Bill[]>('/maintenance?mine=true');
   const notes = useApi<{ list: { id: string; status: string }[] }>('/notifications/my-notifications');
+  const parcels = useApi<{ id: string; flatId: string; carrier: string | null; description: string | null; status: string; pickupCode?: string; flatLabel: string }[]>('/security/parcels/mine');
   const notices = useApi<{ id: string; kindLabel: string; title: string; startsAt: string; endsAt: string | null; location: string | null; sudden: boolean }[]>('/security/notices');
 
-  const flat = flats.data?.flats?.[0]?.label;
-  const flatTitle = flat ? flat.replace(/^(.*)-([^-]+)$/, '$2, $1') : '';
-  const due = (bills.data || []).filter((b) => b.status !== 'PAID').reduce((n, b) => n + Number(b.remainingBalance || 0), 0);
-  const nextDue = (bills.data || []).filter((b) => b.status !== 'PAID').sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  // Dues and parcels follow the flat picked at the top (or all flats).
+  const myBills = (bills.data || []).filter((b) => inView(b.flatId));
+  const myParcels = (parcels.data || []).filter((p) => inView(p.flatId));
+  const due = myBills.filter((b) => b.status !== 'PAID').reduce((n, b) => n + Number(b.remainingBalance || 0), 0);
+  const nextDue = myBills.filter((b) => b.status !== 'PAID').sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const unread = (notes.data?.list || []).filter((n) => n.status !== 'READ').length;
   const tiles = q.trim() ? TILES.filter((t) => `${t.label} ${t.keywords}`.toLowerCase().includes(q.trim().toLowerCase())) : TILES;
 
@@ -47,9 +52,7 @@ export default function Home() {
           </Pressable>
           <View style={{ alignItems: 'center', flex: 1 }}>
             <T style={{ color: C.sub, fontSize: 17 }}>Hello {cleanName(user?.name).split(' ')[0] || 'there'}!</T>
-            <T weight="medium" style={{ fontSize: 24 }} numberOfLines={1}>
-              {flatTitle || ' '}
-            </T>
+            <FlatSwitcher />
           </View>
           <Pressable onPress={() => router.push('/notifications')} style={st.bell} accessibilityLabel={`Notifications${unread ? `, ${unread} unread` : ''}`}>
             <Ionicons name="notifications-outline" size={22} color={C.text} />
@@ -63,6 +66,7 @@ export default function Home() {
           bills.reload();
           notes.reload();
           notices.reload();
+          parcels.reload();
         }}
       >
         <Pressable onPress={() => router.push(due > 0 ? '/maintenance' : '/events')}>
@@ -80,6 +84,21 @@ export default function Home() {
           </LinearGradient>
         </Pressable>
 
+        {myParcels
+          .filter((p) => p.status === 'AT_GATE')
+          .map((p) => (
+            <View key={p.id} style={[st.notice, { backgroundColor: '#ECFEFF', borderColor: '#A5F3FC' }]}>
+              <Ionicons name="cube-outline" size={22} color="#0E7490" />
+              <View style={{ flex: 1 }}>
+                <T style={{ color: '#0E7490', fontSize: 12 }}>Parcel waiting at the gate</T>
+                <T weight="medium">{[p.carrier, p.description].filter(Boolean).join(' – ') || 'Parcel'}</T>
+                <T style={{ color: C.sub, fontSize: 12 }}>Show this code to security</T>
+              </View>
+              <T weight="semibold" style={{ fontSize: 22, letterSpacing: 3, color: '#0E7490' }}>
+                {p.pickupCode}
+              </T>
+            </View>
+          ))}
         {(notices.data || []).slice(0, 2).map((n) => (
           <View key={n.id} style={st.notice}>
             <Ionicons name="megaphone-outline" size={22} color="#7C3AED" />

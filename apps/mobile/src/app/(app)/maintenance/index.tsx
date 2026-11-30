@@ -4,11 +4,14 @@ import { router } from 'expo-router';
 import { Body, Button, Card, Empty, Header, IconBubble, T } from '@/components/ui';
 import { BillCard, BillRow } from '@/components/bills';
 import { useApi } from '@/lib/use-api';
+import { useFlats } from '@/lib/flats';
+import { FlatChips } from '@/components/flat-switcher';
 import { C, monthOf, rupees } from '@/lib/theme';
 
 export default function Maintenance() {
   const { data, error, loading, reload } = useApi<BillRow[]>('/maintenance?mine=true');
-  const bills = (data || []).slice().sort((a, b) => b.periodStart.localeCompare(a.periodStart));
+  const { inView } = useFlats();
+  const bills = (data || []).filter((b) => inView(b.flatId)).slice().sort((a, b) => b.periodStart.localeCompare(a.periodStart));
   const open = bills.filter((b) => b.status !== 'PAID');
   const latest = bills[0];
   const thisMonth = latest && latest.status !== 'PAID' ? Number(latest.remainingBalance) : 0;
@@ -20,6 +23,7 @@ export default function Maintenance() {
     <View style={{ flex: 1 }}>
       <Header title="Maintenance" />
       <Body loading={loading && !data} error={error} onRefresh={reload}>
+        <FlatChips />
         {data && (
           <Card style={{ backgroundColor: '#FFF9F0', borderColor: C.orangeLine, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
