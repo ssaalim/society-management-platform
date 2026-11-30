@@ -363,7 +363,9 @@ export const SpotlightSearch: React.FC<SpotlightSearchProps> = ({ isOpen, onClos
   const [categories, setCategories] = useState<SearchCategory[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [recents, setRecents] = useState<RecentSearch[]>([]);
+  const [allRecents, setRecents] = useState<RecentSearch[]>([]);
+  // Recents are kept per browser; show only this society's, so a person in two societies never sees the other's.
+  const recents = useMemo(() => allRecents.filter((r) => r.url.startsWith(`/${societySlug}/`)).slice(0, 6), [allRecents, societySlug]);
   const [mounted, setMounted] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -547,20 +549,21 @@ export const SpotlightSearch: React.FC<SpotlightSearchProps> = ({ isOpen, onClos
           timestamp: Date.now(),
         };
 
-        const updated = [newRecent, ...recents.filter((r) => r.url !== item.url)].slice(0, 6);
+        const updated = [newRecent, ...allRecents.filter((r) => r.url !== item.url)].slice(0, 24);
         setRecents(updated);
         localStorage.setItem(STORAGE_KEY_RECENTS, JSON.stringify(updated));
       } catch {
         // Ignore localStorage errors
       }
     },
-    [recents]
+    [allRecents]
   );
 
   const clearRecents = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setRecents([]);
-    localStorage.removeItem(STORAGE_KEY_RECENTS);
+    const others = allRecents.filter((r) => !r.url.startsWith(`/${societySlug}/`));
+    setRecents(others);
+    localStorage.setItem(STORAGE_KEY_RECENTS, JSON.stringify(others));
   };
 
   const handleSelect = useCallback(

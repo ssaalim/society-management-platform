@@ -3,6 +3,8 @@ import { Linking, View } from 'react-native';
 import { router, Href } from 'expo-router';
 import Constants from 'expo-constants';
 import { Avatar, Body, Card, Header, IconBubble, IconName, T } from '@/components/ui';
+import { useApi } from '@/lib/use-api';
+import { GATE_ROLES } from '@/lib/roles';
 import { cleanName, useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
 import { IS_SECURITY_APP } from '@/lib/variant';
@@ -10,8 +12,12 @@ import { IS_SECURITY_APP } from '@/lib/variant';
 /** The hamburger menu: who I am, my society (switch if several), and sign out. */
 export default function Menu() {
   const { user, society, memberships, switchSociety, signOut } = useAuth();
+  // Guards with a gate PIN can change it here.
+  const isGate = !!society && GATE_ROLES.includes(society.role);
+  const { data: guard } = useApi<{ hasPin: boolean } | null>(isGate ? '/guards/me' : null);
   const items: { icon: IconName; label: string; href?: Href; onPress?: () => void; soon?: boolean }[] = [
     { icon: 'notifications-outline', label: 'Notifications', href: '/notifications' },
+    ...(guard?.hasPin ? [{ icon: 'keypad-outline' as IconName, label: 'Change my PIN', href: '/gate/pin' as Href }] : []),
     { icon: 'business-outline', label: 'My society', href: '/society' },
     { icon: 'people-outline', label: 'Family members', soon: true },
     { icon: 'lock-closed-outline', label: 'Privacy (who sees my number)', soon: true },
@@ -27,7 +33,8 @@ export default function Menu() {
             <T weight="medium" style={{ fontSize: 17 }}>
               {cleanName(user?.name)}
             </T>
-            <T style={{ color: C.sub, fontSize: 13 }}>{user?.email}</T>
+            {/* Guards act as an internal account; its address means nothing to them. */}
+            {!user?.email?.endsWith('@gate.housive.local') && <T style={{ color: C.sub, fontSize: 13 }}>{user?.email}</T>}
             {user?.mobile && <T style={{ color: C.sub, fontSize: 13 }}>{user.mobile}</T>}
           </View>
         </Card>
@@ -52,8 +59,8 @@ export default function Menu() {
           </T>
         )}
         {items
-          // The security app only needs notifications and sign out.
-          .filter((i) => !IS_SECURITY_APP || i.href === '/notifications')
+          // The security app only needs notifications, the PIN and sign out.
+          .filter((i) => !IS_SECURITY_APP || i.href === '/notifications' || i.href === '/gate/pin')
           .filter((i) => i.href || i.soon || (i.onPress && process.env.EXPO_PUBLIC_WEB_URL))
           .map((i) => (
             <Card

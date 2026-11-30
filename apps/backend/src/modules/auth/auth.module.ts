@@ -15,7 +15,7 @@ import { UserModule } from '../user/user.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: jwtSecret(configService),
-        signOptions: { expiresIn: '30d' },
+        signOptions: { expiresIn: '365d' },
       }),
     }),
   ],

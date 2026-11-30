@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Empty, Header, Ionicons, SearchBox, Segmented, T } from '@/components/ui';
 import { CATEGORIES, Complaint, ComplaintCard, isActive } from '@/components/complaints';
 import { useApi } from '@/lib/use-api';
+import { useFlats } from '@/lib/flats';
+import { FlatChips } from '@/components/flat-switcher';
 import { C } from '@/lib/theme';
 
 export default function Complaints() {
@@ -12,7 +14,9 @@ export default function Complaints() {
   const { data, error, loading, reload } = useApi<Complaint[]>('/complaints');
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'active' | 'history'>('active');
+  const { inView } = useFlats();
   const list = (data || [])
+    .filter((c) => inView(c.flatId))
     .filter((c) => (tab === 'active' ? isActive(c) : !isActive(c)))
     .filter((c) => !q.trim() || `${c.title} ${c.description}`.toLowerCase().includes(q.trim().toLowerCase()));
 
@@ -22,6 +26,7 @@ export default function Complaints() {
         <SearchBox placeholder="Search for Complaint" value={q} onChangeText={setQ} />
       </Header>
       <Body loading={loading && !data} error={error} onRefresh={reload} style={{ paddingBottom: 100 + insets.bottom }}>
+        <FlatChips />
         <T weight="medium" style={{ fontSize: 16 }}>
           Category
         </T>

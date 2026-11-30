@@ -50,6 +50,14 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Renew a society session (the apps call this so people stay signed in until they sign out)' })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @UseGuards(SupabaseAuthGuard)
+  @Post('refresh')
+  async refresh(@Req() req: any) {
+    return { success: true, data: await this.authService.refresh(req.user) };
+  }
+
   @ApiOperation({ summary: 'Platform console sign-in (platform admins only)' })
   @Post('platform-login')
   async platformLogin(@Body() body: { email: string; password?: string }) {

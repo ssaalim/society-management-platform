@@ -4,6 +4,7 @@ import { randomInt } from 'crypto';
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DRIZZLE_PROVIDER, DrizzleDB } from '@core/database/database.module';
+import { ResidencyService } from '@core/residency/residency.service';
 import { auditLogs, gateLogbook, gateParcels, roles, userSocieties } from '../../../database/schema';
 import { NotificationService } from '../notification/notification.service';
 
@@ -37,6 +38,7 @@ export class GateOpsService {
     @Inject(DRIZZLE_PROVIDER) private readonly db: DrizzleDB,
     private readonly cls: ClsService,
     private readonly notifications: NotificationService,
+    private readonly residency: ResidencyService,
   ) {}
 
   private get societyId(): string {
@@ -54,23 +56,17 @@ export class GateOpsService {
     if (!row || !STAFF.includes(row.role)) throw new ForbiddenException('Only security and the office can do this.');
   }
 
-  private async myFlats(userId: string): Promise<string[]> {
-    const rows = (await this.db.execute(sql`
-      select fo.flat_id as "flatId" from owners o join flat_owners fo on fo.owner_id = o.id and fo.is_current
-      where o.user_id = ${userId} and o.society_id = ${this.societyId}
-      union
-      select ft.flat_id from tenants t join flat_tenants ft on ft.tenant_id = t.id and ft.is_active
-      where t.user_id = ${userId} and t.society_id = ${this.societyId}`)) as unknown as { flatId: string }[];
-    return rows.map((r) => r.flatId);
+  /** Flats where the user is at home (a landlord does not collect the tenant's parcels). */
+  private myFlats(userId: string): Promise<string[]> {
+    return this.residency.homeFlatIdsOf(userId);
   }
 
-  private async residentsOf(flatId: string): Promise<string[]> {
-    const rows = (await this.db.execute(sql`
-      select o.user_id as "userId" from owners o join flat_owners fo on fo.owner_id = o.id and fo.is_current where fo.flat_id = ${flatId} and o.user_id is not null
-      union
-      select t.user_id from tenants t join flat_tenants ft on ft.tenant_id = t.id and ft.is_active where ft.flat_id = ${flatId} and t.user_id is not null`)) as unknown as { userId: string }[];
-    return rows.map((r) => r.userId);
+
+  /** Who is told about a parcel: the flat's tenants when rented out, otherwise its owners. */
+  private residentsOf(flatId: string): Promise<string[]> {
+    return this.residency.occupantsOf(flatId);
   }
+
 
   private async audit(userId: string, action: string, entityId: string, newValues: any = null) {
     await this.db.insert(auditLogs).values({ societyId: this.societyId, userId, action, entityName: 'gate', entityId, newValues } as any).catch(() => undefined);
@@ -93,6 +89,7 @@ export class GateOpsService {
         recipientUserId: u,
         title: `Parcel at the gate: ${what}`.slice(0, 200),
         body: `${dto.recipientName ? `For ${dto.recipientName}. ` : ''}Pickup code ${code}. Show it to security when you collect it.`,
+        popup: { kind: 'PARCEL', id: row.id },
       });
     }
     return this.parcel(row.id, false);

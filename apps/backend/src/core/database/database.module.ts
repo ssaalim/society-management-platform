@@ -893,6 +893,15 @@ export const DRIZZLE_PROVIDER = 'DRIZZLE_PROVIDER';
             created_at timestamptz NOT NULL DEFAULT now()
           );`, 'push_tokens table');
         await runSafe(() => client`CREATE UNIQUE INDEX IF NOT EXISTS uq_push_tokens_token ON push_tokens (token);`, 'push tokens unique');
+        // Resident assistant: questions asked per person, society and day (for the daily limit).
+        await runSafe(() => client`
+          CREATE TABLE IF NOT EXISTS assistant_usage (
+            user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            society_id uuid NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+            day date NOT NULL,
+            count integer NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, society_id, day)
+          );`, 'assistant_usage table');
         await runSafe(() => client`
           CREATE TABLE IF NOT EXISTS gate_parcels (
             id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setSession, setUnauthorizedHandler } from './api';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { ApiError, api, setSession, setUnauthorizedHandler } from './api';
 import { storage } from './storage';
 import { registerForPush, unregisterPush } from './push';
 
@@ -33,6 +34,20 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 const TOKEN = 'housive.token';
 const SOCIETY = 'housive.society';
+/** The last profile and memberships, so the app opens signed in even without a connection. */
+const ME = 'housive.me';
+/** Renew the session when it is older than this (the server issues year-long society sessions). */
+const RENEW_AFTER_MS = 12 * 3600_000;
+
+/** Reads the claims of a JWT without verifying it (the server verifies; this only decides when to renew). */
+function claims(token: string): { iat?: number; kind?: string } {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(globalThis.atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
+  } catch {
+    return {};
+  }
+}
 
 /** Strips the "(Owner)" style suffix the seed data puts on names. */
 export const cleanName = (n?: string | null) => (n || '').replace(/\s*\(.*\)$/, '').trim();
@@ -49,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setMemberships([]);
     setSociety(null);
     await storage.remove(TOKEN);
+    await storage.remove(ME);
   }, []);
 
   const adopt = useCallback(async (token: string, me: { user: User; memberships: Membership[] }, preferred: string | null) => {
@@ -61,8 +77,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSociety(chosen);
     await storage.set(TOKEN, token);
     await storage.set(SOCIETY, chosen.societyId);
+    await storage.set(ME, JSON.stringify({ user: me.user, memberships: me.memberships }));
     registerForPush();
   }, []);
+
+  /**
+   * Keeps people signed in until they sign out: a society session is renewed in the background once it is a few
+   * hours old. Guard PIN sessions are left alone; they end with the shift.
+   */
+  const renewing = useRef(false);
+  const renew = useCallback(async () => {
+    if (renewing.current) return;
+    const token = await storage.get(TOKEN);
+    if (!token) return;
+    const c = claims(token);
+    if (c.kind === 'guard' || (c.iat && Date.now() - c.iat * 1000 < RENEW_AFTER_MS)) return;
+    renewing.current = true;
+    try {
+      const res = await api<{ token: string; user: User; memberships: Membership[] }>('/auth/refresh', { method: 'POST' });
+      await adopt(res.token, res, await storage.get(SOCIETY));
+    } catch {
+      // Offline or a passing server error: keep the current session and try again next time. A 401 signs out via the handler.
+    } finally {
+      renewing.current = false;
+    }
+  }, [adopt]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -73,8 +112,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const token = await storage.get(TOKEN);
         if (token) {
           setSession(token, null);
-          const me = await api<{ user: User; memberships: Membership[] }>('/users/me');
-          await adopt(token, me, await storage.get(SOCIETY));
+          try {
+            const me = await api<{ user: User; memberships: Membership[] }>('/users/me');
+            await adopt(token, me, await storage.get(SOCIETY));
+            renew();
+          } catch (e) {
+            // Only a rejected session signs the person out. Without a connection, open with the last known profile.
+            if (e instanceof ApiError && (e.status === 401 || e.status === 403)) throw e;
+            const cached = await storage.get(ME);
+            if (cached) await adopt(token, JSON.parse(cached), await storage.get(SOCIETY));
+          }
         }
       } catch {
         await reset();
@@ -82,7 +129,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setReady(true);
       }
     })();
-  }, [adopt, reset]);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') renew();
+    });
+    return () => sub.remove();
+  }, [adopt, reset, renew]);
 
   const value = useMemo<AuthState>(
     () => ({

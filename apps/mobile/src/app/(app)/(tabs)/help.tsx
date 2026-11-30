@@ -20,7 +20,9 @@ export default function Help() {
     setText('');
     setBusy(true);
     try {
-      const r = await api<{ reply: string }>('/ai/chat', { method: 'POST', body: { message: q.trim() } });
+      // The last few turns go along so follow-up questions ("and the one before?") make sense.
+      const history = msgs.slice(-10).map((m) => ({ role: m.from === 'me' ? 'user' : 'assistant', content: m.text }));
+      const r = await api<{ reply: string }>('/ai/chat', { method: 'POST', body: { message: q.trim(), history } });
       setMsgs((m) => [...m, { from: 'bot', text: r?.reply || 'Sorry, I could not find an answer. Please ask the office.' }]);
     } catch (e) {
       setMsgs((m) => [...m, { from: 'bot', text: errMsg(e) }]);

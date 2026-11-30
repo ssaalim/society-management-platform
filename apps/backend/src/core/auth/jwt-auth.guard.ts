@@ -64,6 +64,8 @@ export class JwtAuthGuard implements CanActivate {
         name: payload.name,
         // 'platform' tokens come only from /auth/platform-login; everything else is a society session.
         scope: payload.scope === 'platform' ? 'platform' : 'society',
+        // 'guard' marks a PIN session from a gate device; it ends with the shift and cannot be renewed.
+        kind: payload.kind === 'guard' ? 'guard' : undefined,
       };
 
       request.user = user;

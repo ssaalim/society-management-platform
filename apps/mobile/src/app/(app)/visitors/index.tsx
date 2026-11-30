@@ -5,6 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Avatar, Badge, Body, Button, Card, Empty, Header, Ionicons, SearchBox, Segmented, T } from '@/components/ui';
 import { Visit, decide, visitStatus, visitTab } from '@/components/visitors';
 import { useApi } from '@/lib/use-api';
+import { useFlats } from '@/lib/flats';
+import { FlatChips } from '@/components/flat-switcher';
 import { C, shortDate, timeOf } from '@/lib/theme';
 
 export default function Visitors() {
@@ -12,7 +14,8 @@ export default function Visitors() {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'upcoming' | 'past' | 'declined'>('upcoming');
   const [busy, setBusy] = useState(false);
-  const visits = (data?.visits || []).filter((v) => !q.trim() || `${v.name} ${v.purpose || ''} ${v.typeLabel}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const { inView, selected } = useFlats();
+  const visits = (data?.visits || []).filter((v) => inView(v.flatId)).filter((v) => !q.trim() || `${v.name} ${v.purpose || ''} ${v.typeLabel}`.toLowerCase().includes(q.trim().toLowerCase()));
   const requests = visits.filter((v) => v.status === 'PENDING' && !v.noResponse);
   const first = requests[0];
   const list = visits.filter((v) => visitTab(v) === tab && v.id !== first?.id);
@@ -30,6 +33,13 @@ export default function Visitors() {
         <SearchBox placeholder="Search for Visitor" value={q} onChangeText={setQ} />
       </Header>
       <Body loading={loading && !data} error={error} onRefresh={reload}>
+        <FlatChips />
+        {selected?.relation === 'OWNER_LET' && (
+          <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.card }}>
+            <Ionicons name="key-outline" size={20} color={C.sub} />
+            <T style={{ flex: 1, color: C.sub }}>This flat is rented out. Its visitors and gate approvals go to your tenant.</T>
+          </Card>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             <T weight="medium" style={{ fontSize: 16 }}>

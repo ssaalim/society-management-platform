@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, Inject, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, Inject, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ResidencyService } from '@core/residency/residency.service';
 import { ResidentRepository } from './resident.repository';
 import { VotePollDto } from './dto/vote-poll.dto';
 import { DRIZZLE_PROVIDER, DrizzleDB } from '@core/database/database.module';
@@ -15,6 +16,7 @@ export class ResidentService {
   constructor(
     private readonly residentRepository: ResidentRepository,
     @Inject(DRIZZLE_PROVIDER) private readonly db: DrizzleDB,
+    private readonly residency: ResidencyService,
   ) {}
 
   /**
@@ -59,6 +61,10 @@ export class ResidentService {
 
   async addVehicle(userId: string, data: { number: string; type: string; make?: string; model?: string; flatId?: string }) {
     let flatId = data.flatId;
+    // A resident can register vehicles only for their own flats in this society (never another flat or society).
+    if (flatId && !(await this.residency.isMine(userId, flatId))) {
+      throw new ForbiddenException('You can register vehicles only for your own flat.');
+    }
     if (!flatId) {
       const flatContext = await this.residentRepository.findResidentFlatDetails(userId);
       if (!flatContext || !flatContext.flatId) {

@@ -14,13 +14,23 @@ import { SupabaseAuthGuard } from '@core/auth/supabase.guard';
 import { TenantGuard } from '@core/tenant/tenant.guard';
 import { RolesGuard } from '@core/auth/roles.guard';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ResidencyService } from '@core/residency/residency.service';
 
 @ApiTags('Resident Portal')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, TenantGuard, RolesGuard)
 @Controller('residents')
 export class ResidentController {
-  constructor(private readonly residentService: ResidentService) {}
+  constructor(
+    private readonly residentService: ResidentService,
+    private readonly residency: ResidencyService,
+  ) {}
+
+  @ApiOperation({ summary: 'My flats in this society, with how I am linked to each (owner at home, let out, tenant)' })
+  @Get('my-flats')
+  async myFlats(@Req() req: any) {
+    return { success: true, data: await this.residency.flatsOf(req.user.id) };
+  }
 
   @ApiOperation({ summary: 'Retrieve resident flat dashboard variables summary' })
   @Get('dashboard')

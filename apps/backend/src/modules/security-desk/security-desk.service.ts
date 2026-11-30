@@ -105,8 +105,10 @@ export class SecurityDeskService {
     const where = [flatLabel ? `Flat ${flatLabel}` : null, dto.location].filter(Boolean).join(', ');
     const head = dto.kind === 'SOS' ? '🚨 SOS' : dto.kind === 'DISPUTE' ? 'Dispute reported' : `Security alert (${severity.toLowerCase()})`;
     const text = `${dto.title}${where ? ` at ${where}` : ''}.${dto.details ? ` ${dto.details}` : ''}`.slice(0, 900);
-    await this.notifications.notifyRoles(RESPONDERS, `${head}: ${dto.title}`.slice(0, 200), text);
-    if (dto.notifyResidents) await this.notifications.notifyRoles(RESIDENTS, `${head}: ${dto.title}`.slice(0, 200), text);
+    // SOS rings as a full-screen alert; other alerts are ordinary notifications.
+    const popup = dto.kind === 'SOS' ? ({ kind: 'SOS', id: row.id } as const) : undefined;
+    await this.notifications.notifyRoles(RESPONDERS, `${head}: ${dto.title}`.slice(0, 200), text, popup);
+    if (dto.notifyResidents) await this.notifications.notifyRoles(RESIDENTS, `${head}: ${dto.title}`.slice(0, 200), text, popup);
     return this.alert(row.id);
   }
 
@@ -193,6 +195,7 @@ export class SecurityDeskService {
       [...RESIDENTS, ...RESPONDERS],
       `${dto.sudden ? 'Now: ' : ''}${KIND_LABEL[dto.kind]}: ${dto.title}`.slice(0, 200),
       `${when}${dto.location ? ` at ${dto.location}` : ''}.${dto.details ? ` ${dto.details}` : ''}`.slice(0, 900),
+      { kind: 'NOTICE', id: row.id },
     );
     return row;
   }

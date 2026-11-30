@@ -4,6 +4,7 @@ import { api, errMsg } from '@/lib/api';
 
 export interface Visit {
   id: string;
+  flatId?: string | null;
   name: string;
   mobile: string | null;
   type: string;

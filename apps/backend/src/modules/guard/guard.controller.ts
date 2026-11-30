@@ -19,6 +19,25 @@ export class GuardController {
     return { success: true, data: await this.service.listGuards(req.user.id) };
   }
 
+  @ApiOperation({ summary: 'Guards on duty now (any member of the society)' })
+  @Get('on-duty')
+  async onDuty() {
+    return { success: true, data: await this.service.onDuty() };
+  }
+
+  @ApiOperation({ summary: 'The signed-in guard: name, duty time and whether a PIN is set' })
+  @Get('me')
+  async me(@Req() req: any) {
+    return { success: true, data: await this.service.myGuard(req.user.id) };
+  }
+
+  @ApiOperation({ summary: 'A guard changes their own PIN (current PIN required)' })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('me/pin')
+  async changeMyPin(@Body() body: { currentPin: string; newPin: string }, @Req() req: any) {
+    return { success: true, data: await this.service.changeMyPin(req.user.id, body || ({} as any)) };
+  }
+
   @ApiOperation({ summary: "Set a guard's duty time" })
   @Patch(':staffId/shift')
   async shift(@Param('staffId', ParseUUIDPipe) staffId: string, @Body() body: any, @Req() req: any) {

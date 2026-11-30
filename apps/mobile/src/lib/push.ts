@@ -8,10 +8,27 @@ import { IS_SECURITY_APP } from './variant';
 
 const KEY = 'housive.pushToken';
 
-// Show notifications while the app is open too (a visitor at the gate, an SOS).
+/** What a notification asks the app to pop up (set by the server; see PushService on the backend). */
+export type PopupKind = 'WALK_IN' | 'SOS' | 'PARCEL' | 'NOTICE';
+
+// While the app is open the pop-up itself shows the message, so pop-up notifications skip the banner; their sound
+// still plays (except notices, which are silent by design).
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (n) => {
+    const popup = (n.request.content.data as any)?.popup as PopupKind | undefined;
+    return { shouldShowBanner: !popup, shouldShowList: true, shouldPlaySound: popup !== 'NOTICE', shouldSetBadge: false };
+  },
 });
+
+/** Allow / Deny buttons on a walk-in notification (they open the app, which records the answer). */
+export const WALK_IN_ALLOW = 'allow';
+export const WALK_IN_DENY = 'deny';
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationCategoryAsync('walk_in', [
+    { identifier: WALK_IN_ALLOW, buttonTitle: 'Allow', options: { opensAppToForeground: true } },
+    { identifier: WALK_IN_DENY, buttonTitle: 'Deny', options: { opensAppToForeground: true, isDestructive: true } },
+  ]).catch(() => undefined);
+}
 
 /**
  * Asks for permission (once), sets up the Android channels and tells the server this phone's push token. Does
@@ -28,6 +45,20 @@ export async function registerForPush(): Promise<void> {
         vibrationPattern: [0, 500, 250, 500],
         sound: 'default',
         bypassDnd: true,
+      });
+      // Someone at the gate for my flat, or a parcel: rings and vibrates.
+      await Notifications.setNotificationChannelAsync('gate', {
+        name: 'Visitors and parcels at the gate',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 400, 200, 400, 200, 400],
+        sound: 'default',
+      });
+      // Visit and drive notices: pop up on screen without a sound or vibration.
+      await Notifications.setNotificationChannelAsync('notice', {
+        name: 'Society notices (silent pop-up)',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: null,
+        enableVibrate: false,
       });
     }
     let { status } = await Notifications.getPermissionsAsync();

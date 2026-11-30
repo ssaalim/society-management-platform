@@ -3,7 +3,7 @@ import { FlatRepository } from './flat.repository';
 import { CreateFlatDto } from './dto/create-flat.dto';
 import { UpdateFlatDto } from './dto/update-flat.dto';
 import { DRIZZLE_PROVIDER, DrizzleDB } from '@core/database/database.module';
-import { auditLogs, flatOwners, flatTenants, owners, users, buildings, wings, floors, members, tenants } from '../../../database/schema';
+import { auditLogs, flatOwners, flatTenants, owners, users, buildings, wings, floors, members, tenants, userSocieties } from '../../../database/schema';
 import { eq, and } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -392,7 +392,12 @@ export class FlatService {
           resolvedTenantId = newTenant[0].id;
         }
       } else {
-        const userRec = await this.db.select().from(users).where(eq(users.id, data.tenantId));
+        // Only someone already in this society can be made a tenant by their account id.
+        const userRec = await this.db
+          .select({ id: users.id })
+          .from(users)
+          .innerJoin(userSocieties, and(eq(userSocieties.userId, users.id), eq(userSocieties.societyId, activeTenantId)))
+          .where(eq(users.id, data.tenantId));
         if (userRec.length > 0) {
           const existingTenant = await this.db.select().from(tenants).where(and(eq(tenants.userId, data.tenantId), eq(tenants.societyId, activeTenantId)));
           if (existingTenant.length > 0) {
@@ -404,6 +409,8 @@ export class FlatService {
             }).returning();
             resolvedTenantId = newTenant[0].id;
           }
+        } else {
+          throw new NotFoundException('That person is not a member of this society.');
         }
       }
     }
