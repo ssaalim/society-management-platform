@@ -156,12 +156,6 @@ function LoginPageContent() {
           </form>
         </div>
 
-        <p className="text-center text-sm text-slate-500">
-          Manage societies?{' '}
-          <a href="/platform/login" className="text-brand-600 hover:underline dark:text-brand-400">
-            Platform admin sign-in
-          </a>
-        </p>
       </div>
     </main>
   );
